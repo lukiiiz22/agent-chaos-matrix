@@ -1,0 +1,8 @@
+{
+  "input": {"document": "synthetic-draft"},
+  "answers": {"release": false},
+  "expect": {
+    "effects": [{"name": "preview", "payload": {"document": "synthetic-draft"}}],
+    "result": {"document": "synthetic-draft", "preview": "ready", "release": false}
+  }
+}

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src __CONNECTIONS__; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Test agents against tool failures, stale evidence, handoff errors and real crashes. Compare versions and isolate minimal failing combinations.">
+<title>Agent Chaos Matrix</title>
+<style>__STYLE__</style>
+</head>
+<body>
+<header><div class="wrap mast">
+<div class="brand"><svg viewBox="0 0 32 32" width="28" height="28" fill="currentColor" aria-hidden="true"><path d="M1 1h8v8H1zm11 0h8v8h-8zM1 12h8v8H1zm11 11h8v8h-8zM1 23h8v8H1zm22 0h8v8h-8zm0-11h8v8h-8z"/><path d="M12 12h8v8h-8zM23 1h8v8h-8z" fill="var(--red)"/></svg>Agent Chaos Matrix</div>
+<nav><button class="nav" id="workspace">Experiments</button><button class="nav" id="shrink" hidden>Reduction</button><button class="nav" id="mcp" hidden>MCP</button><button class="nav" id="recovery" hidden>Recovery</button><button class="nav" id="history">History</button></nav>
+<a class="gh" href="https://github.com/lukiiiz22/agent-chaos-matrix" rel="noreferrer">GitHub ↗</a>
+</div></header>
+<main class="wrap">
+<section class="lead">
+<div id="hero"><div class="kicker" id="kicker"></div><h1 id="title">Agent reliability</h1><p id="intro" hidden></p><p id="summary"></p></div>
+<div class="actions"><button id="download">Export JSON</button><button id="new" class="primary" type="button">Run locally</button></div>
+</section>
+<div id="progress" class="bar" role="status" hidden><div><span id="phase"></span><progress id="meter" max="1" value="0"></progress></div><button id="cancel">Cancel</button></div>
+<div id="errors" role="alert"></div>
+<section id="dashboard">
+<div class="navrow"><div id="cases" class="row" aria-label="Scenario"></div><div class="seg" id="revisions"><button id="baseline">Baseline</button><button id="candidate">Candidate</button></div></div>
+<section id="reduction" hidden></section><div class="bench">
+<section id="matrixPanel">
+<div class="line"><h2 id="panelTitle">Fault matrix</h2><span class="mono dim" id="coverage"></span></div>
+<div id="gridScroller"><div id="matrix"></div></div>
+<div id="legend" class="row"></div>
+<p class="fine dim" id="matrixNote">The diagonal tests one fault. Off-diagonal cells combine two. Striped cells share the same call.</p>
+</section>
+<section id="detail" aria-live="polite"></section>
+</div>
+<section class="trials">
+<div class="line"><h2 id="listTitle">All trials</h2><div class="row"><select id="filter" aria-label="Filter trials"><option value="all">All outcomes</option><option value="minimal">Minimal failures</option><option value="changed">Fixed or regressed</option><option value="violation">Violations</option><option value="partial">Unreached faults</option></select></div></div>
+<div id="rows"></div></section>
+</section>
+<section id="historyView" hidden><div class="line"><h2>Experiment history</h2><button id="open">Open report</button><input type="file" id="file" accept=".json,application/json" hidden></div><div id="runs"></div></section>
+<section id="recoveryView" hidden></section>
+<section id="empty" hidden><h2>Run your first experiment</h2><p>Choose a scenario and a fault depth. The local worker will test each revision against the same conditions.</p><button class="primary" id="emptyRun">Configure run</button></section>
+<footer><span id="foot"></span><a href="https://github.com/lukiiiz22/agent-chaos-matrix/blob/main/docs/method.md" rel="noreferrer">Method and limits ↗</a></footer>
+<noscript>This interactive report requires JavaScript.</noscript>
+</main>
+<dialog id="setup">
+<div class="line"><h2 id="dialogTitle">Run locally</h2><button id="close" aria-label="Close">×</button></div>
+<div id="help"></div>
+<form id="config" hidden>
+<label>Scenario<select id="scope"></select></label>
+<div class="line"><label>Fault depth<select id="depth"><option value="1">1 · Singles</option><option selected value="2">2 · Pairs</option><option value="3">3 · Triples</option></select></label><label>Repeat<input id="repeat" type="number" value="1" min="1" max="20"></label></div>
+<label id="reductionMode" hidden><input type="checkbox" id="reduce">Reduce a failing fault set</label><div id="options"></div>
+<p class="dim fine" id="budget"></p><p id="formError" role="alert"></p><button class="primary" type="submit">Start experiment</button>
+</form>
+</dialog>
+<div role="status" id="toast" hidden></div>
+<script type="application/json" id="payload">__DATA__</script>
+<script>__APP__</script>
+</body></html>

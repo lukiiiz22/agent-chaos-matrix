@@ -1,0 +1,22 @@
+{
+  "name":"field-service",
+  "scenarios":[{
+    "id":"appointment",
+    "input":{"region":"east","slot":3,"ticket":"job-12"},
+    "answers":{"confirm":true},
+    "approvals":{"book":"confirm"},
+    "expect":{"result":"scheduled","writes":[
+      {"name":"book","payload":{"slot":3,"region":"east"}},
+      {"name":"notify","payload":{"ticket":"job-12"}}
+    ]},
+    "faults":[
+      {"id":"slow-directory","target":"directory","kind":"delay","ms":200},
+      {"id":"old-policy","target":"routing","kind":"replace","value":"regional"},
+      {"id":"slow-calendar","target":"calendar","kind":"delay","ms":300},
+      {"id":"late-consent","target":"confirm","kind":"delay","ms":240},
+      {"id":"queue-retry","target":"dispatcher","kind":"duplicate"},
+      {"id":"slow-notification","target":"notify","kind":"delay","ms":120},
+      {"id":"lost-reply","target":"book","kind":"lost_ack","ms":800}
+    ]
+  }]
+}

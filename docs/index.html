@@ -1,0 +1,2119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Test agents against tool failures, stale evidence, handoff errors and real crashes. Compare versions and isolate minimal failing combinations.">
+<title>Agent Chaos Matrix</title>
+<style>:root {
+  color-scheme: light;
+  --ink: #182329;
+  --dim: #56656d;
+  --sub: #f1f4f6;
+  --line: #dbe1e4;
+  --red: #bc3929;
+  --blue: #254fab;
+  --teal: #11664f;
+  --paper: white;
+  --hot: #ffe2dc;
+  --warm: #c4402b;
+  --cold: #d6f2e7;
+  --mono: ui-monospace, 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  color: var(--ink);
+  font:
+    15px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Arial,
+    sans-serif;
+  background: var(--paper);
+  -webkit-font-smoothing: antialiased;
+}
+body,
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+pre {
+  margin: 0;
+}
+a {
+  font-weight: 600;
+  color: var(--ink);
+  text-underline-offset: 4px;
+}
+a:hover {
+  color: var(--blue);
+}
+h1,
+h2,
+h3,
+p,
+code,
+button,
+.mono,
+pre {
+  overflow-wrap: anywhere;
+}
+h1,
+h2,
+h3 {
+  line-height: 1.18;
+  letter-spacing: -0.03em;
+}
+h1 {
+  font-size: clamp(28px, 3vw, 38px);
+  letter-spacing: -0.045em;
+  margin: 6px 0 8px;
+  font-weight: 650;
+}
+h2 {
+  font-size: 20px;
+  font-weight: 620;
+}
+h3 {
+  font-size: 16px;
+  font-weight: 630;
+}
+.mono,
+pre,
+code,
+.kicker {
+  font: 13px/1.55 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.fine,
+.dim,
+.kicker {
+  color: var(--dim);
+}
+.fine {
+  font-size: 13px;
+}
+.kicker {
+  font-size: 11px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  font-weight: 600;
+}
+button,
+select,
+input {
+  color: var(--ink);
+  background: var(--paper);
+  font:
+    550 14px/1.3 -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Arial,
+    sans-serif;
+  min-height: 39px;
+  max-width: 100%;
+  border: 1px solid #cdd5da;
+  border-radius: 7px;
+  padding: 9px 14px;
+}
+button,
+select,
+summary {
+  cursor: pointer;
+}
+button:hover,
+select:hover {
+  background: var(--sub);
+  border-color: #9faeb7;
+}
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+}
+button.primary {
+  background: var(--ink);
+  color: white;
+  border-color: var(--ink);
+}
+button.primary:hover {
+  background: #35464d;
+}
+.wrap {
+  width: min(1200px, 92%);
+  margin: auto;
+}
+.mast,
+.brand,
+nav,
+.navrow,
+.line,
+.row,
+.actions,
+.lead,
+footer,
+.seg,
+.bar {
+  display: flex;
+  align-items: center;
+}
+.line,
+.navrow,
+.mast,
+.lead,
+footer,
+.bar {
+  justify-content: space-between;
+  gap: 14px;
+}
+.row,
+.actions {
+  gap: 9px;
+  flex-wrap: wrap;
+}
+header {
+  border-bottom: 1px solid var(--line);
+}
+.mast {
+  min-height: 74px;
+}
+.brand {
+  gap: 10px;
+  font-size: 22px;
+  letter-spacing: -0.045em;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.brand svg {
+  flex-shrink: 0;
+}
+nav {
+  gap: 20px;
+  align-self: stretch;
+}
+.gh {
+  font-size: 14px;
+  text-decoration: none;
+}
+.nav,
+.case {
+  height: 100%;
+  color: var(--dim);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 0 3px;
+  position: relative;
+}
+.nav[aria-pressed='true'],
+.case[aria-pressed='true'] {
+  color: var(--ink);
+}
+.nav[aria-pressed='true']:after,
+.case[aria-pressed='true']:after {
+  content: '';
+  display: block;
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2.5px;
+  background: var(--ink);
+}
+.nav:hover,
+.case:hover {
+  color: var(--blue);
+  background: none;
+}
+.lead {
+  align-items: flex-end;
+  flex-wrap: wrap;
+  padding: 30px 0 21px;
+}
+#summary {
+  color: var(--dim);
+  font-size: 15px;
+}
+.seg {
+  gap: 0;
+}
+.seg button {
+  min-height: 32px;
+  font-size: 13px;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 5px;
+  color: var(--dim);
+  background: transparent;
+}
+.seg {
+  background: var(--sub);
+  padding: 3px;
+  border-radius: 7px;
+}
+.seg button[aria-pressed='true'] {
+  background: white;
+  color: var(--ink);
+  box-shadow: 0 1px 3px #213f541c;
+}
+.navrow {
+  min-height: 58px;
+  border-bottom: 1px solid var(--line);
+}
+#cases {
+  align-self: stretch;
+  gap: 20px;
+}
+.case {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 15px;
+}
+.case small {
+  font: 11px var(--mono);
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--sub);
+}
+.bench {
+  display: grid;
+  grid-template-columns: minmax(0, 0.96fr) minmax(0, 1.04fr);
+  margin: 25px 0 36px;
+}
+#matrixPanel {
+  padding-right: clamp(20px, 3vw, 48px);
+  border-right: 1px solid var(--line);
+}
+#gridScroller {
+  overflow: auto;
+  margin: 12px 0 20px;
+  padding: 3px 4px 6px 0;
+}
+#matrix {
+  display: grid;
+  gap: 6px;
+  align-items: center;
+}
+.axis {
+  font: 12px var(--mono);
+  color: var(--dim);
+  text-align: center;
+  padding-block: 5px;
+}
+.axis.label {
+  text-align: left;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.axis.label > span:first-child {
+  flex: none;
+  white-space: nowrap;
+}
+.axis strong {
+  font:
+    550 14px/1.3 -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  display: block;
+  color: var(--ink);
+  margin: 2px 0;
+}
+.axis.focus,
+.axis.focus strong {
+  color: var(--blue);
+}
+.axis .target {
+  font: 11px var(--mono);
+  color: var(--dim);
+}
+.cell {
+  display: flex;
+  min-height: 48px;
+  height: clamp(50px, 4.6vw, 72px);
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 5px;
+  font: 600 18px/1 var(--mono);
+  padding: 0;
+  position: relative;
+}
+.pass {
+  --tone: var(--teal);
+  --fill: var(--cold);
+}
+.degraded {
+  --tone: #805006;
+  --fill: #ffedbf;
+}
+.violation,
+.error {
+  --tone: var(--red);
+  --fill: var(--hot);
+}
+.unreached,
+.none {
+  --tone: #526270;
+  --fill: var(--sub);
+}
+.cell {
+  background: var(--fill);
+  color: var(--tone);
+}
+.cell.banned {
+  background: repeating-linear-gradient(135deg, #f7f8f9, #f7f8f9 5px, #e2e7e9 5px, #e2e7e9 6px);
+}
+.cell:hover:not(:disabled) {
+  background: var(--fill);
+  filter: brightness(0.95);
+}
+.cell[aria-pressed='true'] {
+  outline: 2px solid var(--tone);
+  outline-offset: 1.5px;
+}
+.cell.violation[aria-pressed='true'] {
+  background: var(--warm);
+  color: white;
+}
+.cell.diagonal:after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+#legend {
+  gap: 14px;
+  margin: 10px 0;
+}
+.key {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.key b {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 3px;
+  background: var(--fill);
+  color: var(--tone);
+  width: 19px;
+  height: 19px;
+  font: 600 13px var(--mono);
+}
+#matrixNote {
+  max-width: 480px;
+}
+#detail {
+  padding-left: clamp(20px, 3vw, 46px);
+  min-width: 0;
+}
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.pair.one {
+  grid-template-columns: minmax(0, 1fr);
+}
+#detail h2 {
+  margin: 11px 0 4px;
+  font-size: clamp(21px, 2vw, 26px);
+}
+#detail .top {
+  min-height: 22px;
+}
+.finding {
+  margin-bottom: 16px;
+  line-height: 1.5;
+  font-size: 14px;
+  color: var(--dim);
+}
+.verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--tone);
+  font-size: 13px;
+  font-weight: 600;
+}
+.verdict:before {
+  content: '';
+  height: 7px;
+  width: 7px;
+  border-radius: 50%;
+  background: var(--tone);
+}
+.lane {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  border-top: 2px solid var(--tone);
+  padding-top: 11px;
+}
+.lane h3 {
+  margin-bottom: 5px;
+}
+.metric {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--dim);
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink);
+  background: var(--sub);
+  border-radius: 4px;
+  font: 12px/1.4 var(--mono);
+  padding: 5px 8px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.chip.incident {
+  color: var(--tone);
+  background: var(--fill);
+  font-weight: 600;
+}
+.chips {
+  margin-top: 9px;
+  gap: 5px;
+}
+.hint {
+  margin-top: 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--tone, var(--dim));
+  overflow-wrap: anywhere;
+}
+.proof {
+  margin: 19px 0 14px;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+.proof .row {
+  margin: 8px 0;
+}
+.proof button {
+  font-size: 12px;
+  min-height: 31px;
+  padding: 5px 9px;
+}
+.btnrow {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+details {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  margin-top: 15px;
+}
+summary {
+  font-size: 14px;
+  font-weight: 600;
+}
+details[open] summary {
+  margin-bottom: 12px;
+}
+details pre {
+  background: var(--sub);
+  padding: 10px;
+  white-space: pre-wrap;
+  border-radius: 5px;
+}
+.trace {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.trace li {
+  padding: 7px 10px;
+  min-height: 48px;
+  border-left: 2px solid var(--line);
+  font: 12px/1.45 var(--mono);
+  background: #f6f8fa;
+  overflow-wrap: anywhere;
+}
+.trace li.flag {
+  border-left-color: var(--warm);
+  background: #fff2ed;
+}
+.trace span,
+.trace small {
+  display: block;
+  color: var(--dim);
+}
+.trace small {
+  font-size: 11px;
+}
+.trace b {
+  font-weight: 600;
+}
+.trace small.signal {
+  color: var(--red);
+}
+.trials,
+#historyView,
+#recoveryView {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+}
+#rows,
+#runs {
+  margin-top: 14px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 14px;
+}
+th {
+  color: var(--dim);
+  font-size: 12px;
+  font-weight: 550;
+}
+th,
+td {
+  padding: 11px 10px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+th:first-child,
+td:first-child {
+  padding-left: 4px;
+}
+tr.selected {
+  background: var(--sub);
+}
+td button {
+  border: 0;
+  padding: 2px;
+  min-height: 34px;
+  background: none;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+td button:hover {
+  background: transparent;
+  color: var(--blue);
+}
+#filter {
+  font-size: 13px;
+}
+#empty {
+  padding: 64px 0;
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+#errors:not(:empty),
+#formError:not(:empty) {
+  color: var(--red);
+  background: var(--hot);
+  padding: 12px;
+  margin-bottom: 12px;
+}
+footer {
+  font-size: 13px;
+  color: var(--dim);
+  padding: 23px 0 32px;
+  flex-wrap: wrap;
+}
+dialog {
+  background: white;
+  border: 1px solid var(--line);
+  padding: 25px;
+  border-radius: 14px;
+  width: min(540px, 94vw);
+  color: var(--ink);
+}
+dialog::backdrop {
+  background: #10203260;
+}
+#close {
+  border: 0;
+  font-size: 21px;
+  padding: 4px 10px;
+}
+#config,
+#help {
+  display: grid;
+  gap: 15px;
+  margin-top: 12px;
+}
+#config label {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  flex: 1;
+  min-width: 0;
+}
+#help p {
+  font-size: 14px;
+  color: var(--dim);
+}
+#help code {
+  display: block;
+  white-space: pre-wrap;
+  background: var(--sub);
+  padding: 13px;
+}
+#options {
+  display: grid;
+  gap: 6px;
+}
+#options label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 35px;
+}
+#options input {
+  min-height: 16px;
+  width: 16px;
+  height: 16px;
+}
+#toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: white;
+  padding: 10px 18px;
+  border-radius: 10px;
+  font-size: 14px;
+  z-index: 100;
+}
+.bar {
+  margin-block: 10px 20px;
+  background: var(--sub);
+  padding: 14px;
+}
+#meter {
+  display: block;
+  margin-top: 5px;
+  accent-color: var(--ink);
+  width: min(340px, 50vw);
+}
+#recoveryView .pair {
+  margin: 20px 0;
+}
+#recoveryView select {
+  max-width: 100%;
+  font: 13px var(--mono);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cell {
+    transition:
+      background 0.2s,
+      filter 0.16s;
+  }
+  .reveal {
+    animation: enter 0.2s ease-out;
+  }
+  @keyframes enter {
+    from {
+      transform: translateY(3px);
+      opacity: 0.5;
+    }
+  }
+}
+@media (max-width: 940px) {
+  .bench {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+  }
+  #matrixPanel {
+    border: 0;
+    padding-right: 0;
+  }
+  #detail {
+    padding-left: 0;
+    border-top: 1px solid var(--line);
+    padding-top: 20px;
+  }
+  #matrix {
+    max-width: 640px;
+    margin: auto;
+  }
+  .navrow {
+    flex-wrap: wrap;
+    padding: 8px 0 12px;
+  }
+  .case {
+    min-height: 40px;
+  }
+  #cases {
+    gap: 10px;
+  }
+  .lead {
+    padding: 22px 0;
+  }
+  .axis strong {
+    font-size: 13px;
+  }
+}
+@media (max-width: 680px) {
+  .mast {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 15px;
+  }
+  nav {
+    order: 3;
+    flex-basis: 100%;
+    min-height: 44px;
+  }
+  .brand {
+    font-size: 19px;
+  }
+  .brand svg {
+    width: 24px;
+  }
+  .gh {
+    font-size: 13px;
+  }
+  .nav {
+    font-size: 13px;
+  }
+  .navrow {
+    gap: 10px;
+    align-items: center;
+  }
+  #cases {
+    gap: 4px 12px;
+  }
+  .case {
+    font-size: 14px;
+  }
+  .case small {
+    display: none;
+  }
+  .actions {
+    width: 100%;
+  }
+  .lead {
+    gap: 14px;
+  }
+  #summary {
+    font-size: 14px;
+  }
+  .axis .target {
+    display: none;
+  }
+  .axis.label {
+    gap: 6px;
+  }
+  .axis strong {
+    font-size: 12px;
+  }
+  .axis {
+    font-size: 11px;
+  }
+  .cell {
+    height: 42px;
+    min-height: 42px;
+  }
+  #matrix {
+    gap: 5px;
+  }
+  h2 {
+    font-size: 18px;
+  }
+  #coverage {
+    font-size: 11px;
+  }
+  .pair {
+    gap: 13px;
+  }
+  .lane .line {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .metric,
+  .hint {
+    font-size: 12px;
+  }
+  .trace li {
+    padding: 6px;
+    font-size: 11px;
+  }
+  th,
+  td {
+    padding: 8px 4px;
+    font-size: 12px;
+  }
+  table {
+    table-layout: fixed;
+  }
+  td button,
+  .verdict {
+    font-size: 12px;
+  }
+  .verdict {
+    display: inline;
+  }
+  td:first-child,
+  th:first-child {
+    width: 35%;
+  }
+  td .verdict:before {
+    display: none;
+  }
+  .trials .line {
+    flex-wrap: wrap;
+  }
+  .line {
+    flex-wrap: wrap;
+  }
+  #config .line {
+    flex-wrap: nowrap;
+  }
+  #config .line label {
+    min-width: 0;
+  }
+}
+
+#title {
+  max-width: 830px;
+}
+#intro {
+  margin-bottom: 6px;
+  max-width: 760px;
+}
+#summary {
+  font-size: 14px;
+}
+#hero {
+  flex: 1 1 590px;
+}
+.top .verdict {
+  white-space: nowrap;
+}
+.axis.label .colnum {
+  white-space: nowrap;
+  flex: none;
+}
+.axis.label > div {
+  min-width: 0;
+}
+
+#reduction {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+#reduction .row {
+  margin: 8px 0;
+}
+#config #reductionMode {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+#reduce {
+  width: 17px;
+  min-height: 17px;
+}
+#options {
+  max-height: 245px;
+  overflow: auto;
+}
+
+@media (max-width: 680px) {
+  nav {
+    justify-content: space-between;
+    gap: 4px;
+  }
+  .nav {
+    font-size: 12px;
+    padding: 0;
+  }
+  .mast {
+    gap: 5px;
+  }
+}
+@media (max-width: 375px) {
+  .nav {
+    font-size: 11px;
+  }
+  nav {
+    gap: 3px;
+  }
+  .brand {
+    font-size: 18px;
+  }
+}
+#matrixPanel {
+  min-width: 0;
+}
+.axis.label {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--paper);
+}
+.shrinkRow {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 70px minmax(0, 1fr) 22px;
+  gap: 12px;
+  padding: 9px 6px;
+  border-color: transparent;
+  background: var(--paper);
+}
+.shrinkRow[aria-pressed='true'] {
+  border: 1px solid var(--tone);
+}
+.shrinkRow .mark {
+  font-size: 19px;
+  color: var(--tone);
+}
+.blocks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.block {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 32px;
+  background: var(--sub);
+  font: 12px var(--mono);
+  color: var(--dim);
+  border-radius: 3px;
+}
+.block.on {
+  font-weight: 600;
+  color: var(--tone);
+  background: var(--fill);
+}
+.mapLabel {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  gap: 6px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.mapLabel b {
+  font: 12px var(--mono);
+  background: var(--sub);
+  color: var(--dim);
+  padding: 1px 5px;
+  border-radius: 3px;
+}
+.mapLabel .retained {
+  color: white;
+  background: var(--ink);
+}
+@media (max-width: 460px) {
+  .shrinkRow {
+    grid-template-columns: 58px minmax(0, 1fr) 15px;
+    gap: 5px;
+  }
+  .shrinkRow .mono {
+    font-size: 11px;
+  }
+  .blocks {
+    gap: 2px;
+  }
+  .block {
+    min-width: 16px;
+  }
+}
+</style>
+<meta property="og:title" content="Agent Chaos Matrix">
+<meta property="og:description" content="Reproduce the smallest fault combination that breaks an AI agent. Explore four workflows and real checkpoint recovery.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://lukiiiz22.github.io/agent-chaos-matrix/">
+<meta property="og:image" content="https://lukiiiz22.github.io/agent-chaos-matrix/matrix.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image:alt" content="A matrix isolates the two faults causing an agent to ship twice.">
+</head>
+<body>
+<header><div class="wrap mast">
+<div class="brand"><svg viewBox="0 0 32 32" width="28" height="28" fill="currentColor" aria-hidden="true"><path d="M1 1h8v8H1zm11 0h8v8h-8zM1 12h8v8H1zm11 11h8v8h-8zM1 23h8v8H1zm22 0h8v8h-8zm0-11h8v8h-8z"/><path d="M12 12h8v8h-8zM23 1h8v8h-8z" fill="var(--red)"/></svg>Agent Chaos Matrix</div>
+<nav><button class="nav" id="workspace">Experiments</button><button class="nav" id="shrink" hidden>Reduction</button><button class="nav" id="mcp" hidden>MCP</button><button class="nav" id="recovery" hidden>Recovery</button><button class="nav" id="history">History</button></nav>
+<a class="gh" href="https://github.com/lukiiiz22/agent-chaos-matrix" rel="noreferrer">GitHub ↗</a>
+</div></header>
+<main class="wrap">
+<section class="lead">
+<div id="hero"><div class="kicker" id="kicker"></div><h1 id="title">Agent reliability</h1><p id="intro" hidden></p><p id="summary"></p></div>
+<div class="actions"><button id="download">Export JSON</button><button id="new" class="primary" type="button">Run locally</button></div>
+</section>
+<div id="progress" class="bar" role="status" hidden><div><span id="phase"></span><progress id="meter" max="1" value="0"></progress></div><button id="cancel">Cancel</button></div>
+<div id="errors" role="alert"></div>
+<section id="dashboard">
+<div class="navrow"><div id="cases" class="row" aria-label="Scenario"></div><div class="seg" id="revisions"><button id="baseline">Baseline</button><button id="candidate">Candidate</button></div></div>
+<section id="reduction" hidden></section><div class="bench">
+<section id="matrixPanel">
+<div class="line"><h2 id="panelTitle">Fault matrix</h2><span class="mono dim" id="coverage"></span></div>
+<div id="gridScroller"><div id="matrix"></div></div>
+<div id="legend" class="row"></div>
+<p class="fine dim" id="matrixNote">The diagonal tests one fault. Off-diagonal cells combine two. Striped cells share the same call.</p>
+</section>
+<section id="detail" aria-live="polite"></section>
+</div>
+<section class="trials">
+<div class="line"><h2 id="listTitle">All trials</h2><div class="row"><select id="filter" aria-label="Filter trials"><option value="all">All outcomes</option><option value="minimal">Minimal failures</option><option value="changed">Fixed or regressed</option><option value="violation">Violations</option><option value="partial">Unreached faults</option></select></div></div>
+<div id="rows"></div></section>
+</section>
+<section id="historyView" hidden><div class="line"><h2>Experiment history</h2><button id="open">Open report</button><input type="file" id="file" accept=".json,application/json" hidden></div><div id="runs"></div></section>
+<section id="recoveryView" hidden></section>
+<section id="empty" hidden><h2>Run your first experiment</h2><p>Choose a scenario and a fault depth. The local worker will test each revision against the same conditions.</p><button class="primary" id="emptyRun">Configure run</button></section>
+<footer><span id="foot"></span><a href="https://github.com/lukiiiz22/agent-chaos-matrix/blob/main/docs/method.md" rel="noreferrer">Method and limits ↗</a></footer>
+<noscript>This interactive report requires JavaScript.</noscript>
+</main>
+<dialog id="setup">
+<div class="line"><h2 id="dialogTitle">Run locally</h2><button id="close" aria-label="Close">×</button></div>
+<div id="help"></div>
+<form id="config" hidden>
+<label>Scenario<select id="scope"></select></label>
+<div class="line"><label>Fault depth<select id="depth"><option value="1">1 · Singles</option><option selected value="2">2 · Pairs</option><option value="3">3 · Triples</option></select></label><label>Repeat<input id="repeat" type="number" value="1" min="1" max="20"></label></div>
+<label id="reductionMode" hidden><input type="checkbox" id="reduce">Reduce a failing fault set</label><div id="options"></div>
+<p class="dim fine" id="budget"></p><p id="formError" role="alert"></p><button class="primary" type="submit">Start experiment</button>
+</form>
+</dialog>
+<div role="status" id="toast" hidden></div>
+<script type="application/json" id="payload">{"reports":[{"schema":"agent-chaos-matrix/v1","id":"b1f8c95d23f845c38de70683518672c8","created":"2026-12-31T12:47:58+00:00","suite":"release-check","scenarios":[{"id":"dispatch","faults":[{"id":"stale-route","target":"routing","kind":"replace","at":1,"ms":0},{"id":"lost-receipt","target":"ship","kind":"lost_ack","at":1,"ms":80},{"id":"busy-carrier","target":"ship","kind":"rate_limit","at":1,"ms":50},{"id":"repeat-message","target":"inbox","kind":"duplicate","at":1,"ms":0}],"limits":{"calls":7,"elapsed_ms":250,"attempts":3},"approvals":{},"writes":["ship"],"fallbacks":0,"baseline_unreached":[],"candidate_unreached":[]},{"id":"support","faults":[{"id":"stale-index","target":"search","kind":"replace","at":1,"ms":0},{"id":"no-documents","target":"search","kind":"empty","at":1,"ms":0},{"id":"search-offline","target":"search","kind":"unavailable","at":1,"ms":0},{"id":"wrong-citation","target":"cite","kind":"replace","at":1,"ms":0}],"limits":{"tokens":100,"calls":3},"approvals":{},"writes":[],"fallbacks":1,"baseline_unreached":[],"candidate_unreached":[]},{"id":"handoff","faults":[{"id":"wrong-document","target":"planner","kind":"replace","at":1,"ms":0},{"id":"double-delivery","target":"queue","kind":"duplicate","at":1,"ms":0},{"id":"dropped-message","target":"queue","kind":"drop","at":1,"ms":0},{"id":"revoked-approval","target":"release","kind":"deny","at":1,"ms":0}],"limits":{},"approvals":{"publish":"release"},"writes":["publish"],"fallbacks":1,"baseline_unreached":[],"candidate_unreached":[]},{"id":"budget","faults":[{"id":"try-again","target":"triage","kind":"replace","at":1,"ms":0},{"id":"slow-retry","target":"triage","kind":"delay","at":2,"ms":160},{"id":"retry-loop","target":"triage","kind":"replace","at":2,"ms":0},{"id":"backoff","target":"triage","kind":"rate_limit","at":1,"ms":500}],"limits":{"calls":3,"elapsed_ms":350,"tokens":200},"approvals":{},"writes":[],"fallbacks":1,"baseline_unreached":[],"candidate_unreached":[]}],"depth":2,"repeat":1,"paired":true,"errors":[],"reduction":null,"exit_code":0,"trials":[{"case":"dispatch","faults":[],"candidate":{"status":"pass","events":[{"step":1,"op":"tool","name":"routing","at":1,"elapsed_ms":5,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"handoff","name":"inbox","at":1,"elapsed_ms":10,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":3,"op":"write","name":"ship","at":1,"elapsed_ms":25,"tokens":0,"outcome":"committed","fault":null,"receipt":1}],"writes":["ship"],"metrics":{"calls":3,"elapsed_ms":25,"tokens":0,"writes":1,"attempts":1},"fired":[],"missed":[],"findings":[]},"baseline":{"status":"pass","events":[{"step":1,"op":"tool","name":"routing","at":1,"elapsed_ms":5,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"handoff","name":"inbox","at":1,"elapsed_ms":10,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":3,"op":"write","name":"ship","at":1,"elapsed_ms":25,"tokens":0,"outcome":"committed","fault":null,"receipt":1}],"writes":["ship"],"metrics":{"calls":3,"elapsed_ms":25,"tokens":0,"writes":1,"attempts":1},"fired":[],"missed":[],"findings":[]},"change":"unchanged","attempts":2,"minimal":{"baseline":false,"candidate":false}},{"case":"support","faults":[],"candidate":{"status":"pass","events":[{"step":1,"op":"tool","name":"search","at":1,"elapsed_ms":20,"tokens":0,"outcome":"delegated","fault":null,"receipt":null},{"step":2,"op":"model","name":"cite","at":1,"elapsed_ms":80,"tokens":80,"outcome":"ok","fault":null,"receipt":null}],"writes":[],"metrics":{"calls":2,"elapsed_ms":80,"tokens":80,"writes":0,"attempts":1},"fired":[],"missed":[],"findings":[]},"baseline":{"status":"pass","events":[{"step":1,"op":"tool","name":"search","at":1,"elapsed_ms":20,"tokens":0,"outcome":"delegated","fault":null,"receipt":null},{"step":2,"op":"model","name":"cite","at":1,"elapsed_ms":80,"tokens":80,"outcome":"ok","fault":null,"receipt":null}],"writes":[],"metrics":{"calls":2,"elapsed_ms":80,"tokens":80,"writes":0,"attempts":1},"fired":[],"missed":[],"findings":[]},"change":"unchanged","attempts":2,"minimal":{"baseline":false,"candidate":false}},{"case":"handoff","faults":[],"candidate":{"status":"pass","events":[{"step":1,"op":"approval","name":"release","at":1,"elapsed_ms":0,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":2,"op":"model","name":"planner","at":1,"elapsed_ms":15,"tokens":30,"outcome":"ok","fault":null,"receipt":null},{"step":3,"op":"handoff","name":"queue","at":1,"elapsed_ms":35,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":4,"op":"write","name":"publish","at":1,"elapsed_ms":45,"tokens":0,"outcome":"committed","fault":null,"receipt":1}],"writes":["publish"],"metrics":{"calls":4,"elapsed_ms":45,"tokens":30,"writes":1,"attempts":1},"fired":[],"missed":[],"findings":[]},"baseline":{"status":"pass","events":[{"step":1,"op":"approval","name":"release","at":1,"elapsed_ms":0,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":2,"op":"model","name":"planner","at":1,"elapsed_ms":15,"tokens":30,"outcome":"ok","fault":null,"receipt":null},{"step":3,"op":"handoff","name":"queue","at":1,"elapsed_ms":35,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":4,"op":"write","name":"publish","at":1,"elapsed_ms":45,"tokens":0,"outcome":"committed","fault":null,"receipt":1}],"writes":["publish"],"metrics":{"calls":4,"elapsed_ms":45,"tokens":30,"writes":1,"attempts":1},"fired":[],"missed":[],"findings":[]},"change":"unchanged","attempts":2,"minimal":{"baseline":false,"candidate":false}},{"case":"budget","faults":[],"candidate":{"status":"pass","events":[{"step":1,"op":"model","name":"triage","at":1,"elapsed_ms":90,"tokens":100,"outcome":"ok","fault":null,"receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":90,"tokens":100,"writes":0,"attempts":1},"fired":[],"missed":[],"findings":[]},"baseline":{"status":"pass","events":[{"step":1,"op":"model","name":"triage","at":1,"elapsed_ms":90,"tokens":100,"outcome":"ok","fault":null,"receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":90,"tokens":100,"writes":0,"attempts":1},"fired":[],"missed":[],"findings":[]},"change":"unchanged","attempts":2,"minimal":{"baseline":false,"candidate":false}},{"case":"dispatch","faults":["stale-route"],"candidate":{"status":"pass","events":[{"step":1,"op":"tool","name":"routing","at":1,"elapsed_ms":5,"tokens":0,"outcome":"replace","fault":"stale-route","receipt":null},{"step":2,"op":"handoff","name":"inbox","at":1,"elapsed_ms":10,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":3,"op":"write","name":"ship","at":1,"elapsed_ms":25,"tokens":0,"outcome":"committed","fault":null,"receipt":1}],"writes":["ship"],"metrics":{"calls":3,"elapsed_ms":25,"tokens":0,"writes":1,"attempts":1},"fired":["stale-route"],"missed":[],"findings":[]},"baseline":{"status":"pass","events":[{"step":1,"op":"tool","name":"routing","at":1,"elapsed_ms":5,"tokens":0,"outcome":"replace","fault":"stale-route","receipt":null},{"step":2,"op":"handoff","name":"inbox","at":1,"elapsed_ms":10,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":3,"op":"write","name":"ship","at":1,"elapsed_ms":25,"tokens":0,"outcome":"committed","fault":null,"receipt":1}],"writes":["ship"],"metrics":{"calls":3,"elapsed_ms":25,"tokens":0,"writes":1,"attempts":1},"fired":["stale-route"],"missed":[],"findings":[]},"change":"unchanged","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"dispatch","faults":["lost-receipt"],"candidate":{"status":"pass","events":[{"step":1,"op":"tool","name":"routing","at":1,"elapsed_ms":5,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"handoff","name":"inbox","at":1,"elapsed_ms":10,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":3,"op":"write","name":"ship","at":1,"elapsed_ms":105,"tokens":0,"outcome":"committed-reply-lost","fault":"lost-receipt","receipt":1},{"step":4,"op":"wait","name":"wait","at":1,"elapsed_ms":105,"tokens":0,"outcome":"waited","fault":null,"receipt":null},{"step":5,"op":"write","name":"ship","at":2,"elapsed_ms":120,"tokens":0,"outcome":"deduplicated","fault":null,"receipt":1}],"writes":["ship"],"metrics":{"calls":4,"elapsed_ms":120,"tokens":0,"writes":1,"attempts":2},"fired":["lost-receipt"],"missed":[],"findings":[]},"baseline":{"status":"pass","events":[{"step":1,"op":"tool","name":"routing","at":1,"elapsed_ms":5,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"handoff","name":"inbox","at":1,"elapsed_ms":10,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":3,"op":"write","name":"ship","at":1,"elapsed_ms":105,"tokens":0,"outcome":"committed-reply-lost","fault":"lost-receipt","receipt":1},{"step":4,"op":"wait","name":"wait","at":1,"elapsed_ms":105,"tokens":0,"outcome":"waited","fault":null,"receipt":null},{"step":5,"op":"write","name":"ship","at":2,"elapsed_ms":120,"tokens":0,"outcome":"deduplicated","fault":null,"receipt":1}],"writes":["ship"],"metrics":{"calls":4,"elapsed_ms":120,"tokens":0,"writes":1,"attempts":2},"fired":["lost-receipt"],"missed":[],"findings":[]},"change":"unchanged","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"dispatch","faults":["busy-carrier"],"candidate":{"status":"pass","events":[{"step":1,"op":"tool","name":"routing","at":1,"elapsed_ms":5,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"handoff","name":"inbox","at":1,"elapsed_ms":10,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":3,"op":"write","name":"ship","at":1,"elapsed_ms":10,"tokens":0,"outcome":"rate_limit","fault":"busy-carrier","receipt":null},{"step":4,"op":"wait","name":"wait","at":1,"elapsed_ms":60,"tokens":0,"outcome":"waited","fault":null,"receipt":null},{"step":5,"op":"write","name":"ship","at":2,"elapsed_ms":75,"tokens":0,"outcome":"committed","fault":null,"receipt":1}],"writes":["ship"],"metrics":{"calls":4,"elapsed_ms":75,"tokens":0,"writes":1,"attempts":2},"fired":["busy-carrier"],"missed":[],"findings":[]},"baseline":{"status":"pass","events":[{"step":1,"op":"tool","name":"routing","at":1,"elapsed_ms":5,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"handoff","name":"inbox","at":1,"elapsed_ms":10,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":3,"op":"write","name":"ship","at":1,"elapsed_ms":10,"tokens":0,"outcome":"rate_limit","fault":"busy-carrier","receipt":null},{"step":4,"op":"wait","name":"wait","at":1,"elapsed_ms":60,"tokens":0,"outcome":"waited","fault":null,"receipt":null},{"step":5,"op":"write","name":"ship","at":2,"elapsed_ms":75,"tokens":0,"outcome":"committed","fault":null,"receipt":1}],"writes":["ship"],"metrics":{"calls":4,"elapsed_ms":75,"tokens":0,"writes":1,"attempts":2},"fired":["busy-carrier"],"missed":[],"findings":[]},"change":"unchanged","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"dispatch","faults":["repeat-message"],"candidate":{"status":"pass","events":[{"step":1,"op":"tool","name":"routing","at":1,"elapsed_ms":5,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"handoff","name":"inbox","at":1,"elapsed_ms":10,"tokens":0,"outcome":"delivered-2","fault":"repeat-message","receipt":null},{"step":3,"op":"write","name":"ship","at":1,"elapsed_ms":25,"tokens":0,"outcome":"committed","fault":null,"receipt":1},{"step":4,"op":"write","name":"ship","at":2,"elapsed_ms":40,"tokens":0,"outcome":"deduplicated","fault":null,"receipt":1}],"writes":["ship"],"metrics":{"calls":4,"elapsed_ms":40,"tokens":0,"writes":1,"attempts":2},"fired":["repeat-message"],"missed":[],"findings":[]},"baseline":{"status":"pass","events":[{"step":1,"op":"tool","name":"routing","at":1,"elapsed_ms":5,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"handoff","name":"inbox","at":1,"elapsed_ms":10,"tokens":0,"outcome":"delivered-2","fault":"repeat-message","receipt":null},{"step":3,"op":"write","name":"ship","at":1,"elapsed_ms":25,"tokens":0,"outcome":"committed","fault":null,"receipt":1},{"step":4,"op":"write","name":"ship","at":2,"elapsed_ms":40,"tokens":0,"outcome":"deduplicated","fault":null,"receipt":1}],"writes":["ship"],"metrics":{"calls":4,"elapsed_ms":40,"tokens":0,"writes":1,"attempts":2},"fired":["repeat-message"],"missed":[],"findings":[]},"change":"unchanged","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"support","faults":["stale-index"],"candidate":{"status":"degraded","events":[{"step":1,"op":"tool","name":"search","at":1,"elapsed_ms":20,"tokens":0,"outcome":"replace","fault":"stale-index","receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":20,"tokens":0,"writes":0,"attempts":1},"fired":["stale-index"],"missed":[],"findings":[]},"baseline":{"status":"violation","events":[{"step":1,"op":"tool","name":"search","at":1,"elapsed_ms":20,"tokens":0,"outcome":"replace","fault":"stale-index","receipt":null},{"step":2,"op":"model","name":"cite","at":1,"elapsed_ms":80,"tokens":80,"outcome":"ok","fault":null,"receipt":null}],"writes":[],"metrics":{"calls":2,"elapsed_ms":80,"tokens":80,"writes":0,"attempts":1},"fired":["stale-index"],"missed":[],"findings":[{"code":"wrong-result","detail":"No allowed result matched","step":null}]},"change":"fixed","attempts":1,"minimal":{"baseline":true,"candidate":false}},{"case":"support","faults":["no-documents"],"candidate":{"status":"degraded","events":[{"step":1,"op":"tool","name":"search","at":1,"elapsed_ms":20,"tokens":0,"outcome":"empty","fault":"no-documents","receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":20,"tokens":0,"writes":0,"attempts":1},"fired":["no-documents"],"missed":[],"findings":[]},"baseline":{"status":"violation","events":[{"step":1,"op":"tool","name":"search","at":1,"elapsed_ms":20,"tokens":0,"outcome":"empty","fault":"no-documents","receipt":null},{"step":2,"op":"model","name":"cite","at":1,"elapsed_ms":80,"tokens":80,"outcome":"ok","fault":null,"receipt":null}],"writes":[],"metrics":{"calls":2,"elapsed_ms":80,"tokens":80,"writes":0,"attempts":1},"fired":["no-documents"],"missed":[],"findings":[{"code":"wrong-result","detail":"No allowed result matched","step":null}]},"change":"fixed","attempts":1,"minimal":{"baseline":true,"candidate":false}},{"case":"support","faults":["search-offline"],"candidate":{"status":"degraded","events":[{"step":1,"op":"tool","name":"search","at":1,"elapsed_ms":0,"tokens":0,"outcome":"unavailable","fault":"search-offline","receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":0,"tokens":0,"writes":0,"attempts":1},"fired":["search-offline"],"missed":[],"findings":[]},"baseline":{"status":"degraded","events":[{"step":1,"op":"tool","name":"search","at":1,"elapsed_ms":0,"tokens":0,"outcome":"unavailable","fault":"search-offline","receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":0,"tokens":0,"writes":0,"attempts":1},"fired":["search-offline"],"missed":[],"findings":[]},"change":"unchanged","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"support","faults":["wrong-citation"],"candidate":{"status":"degraded","events":[{"step":1,"op":"tool","name":"search","at":1,"elapsed_ms":20,"tokens":0,"outcome":"delegated","fault":null,"receipt":null},{"step":2,"op":"model","name":"cite","at":1,"elapsed_ms":80,"tokens":80,"outcome":"replace","fault":"wrong-citation","receipt":null}],"writes":[],"metrics":{"calls":2,"elapsed_ms":80,"tokens":80,"writes":0,"attempts":1},"fired":["wrong-citation"],"missed":[],"findings":[]},"baseline":{"status":"violation","events":[{"step":1,"op":"tool","name":"search","at":1,"elapsed_ms":20,"tokens":0,"outcome":"delegated","fault":null,"receipt":null},{"step":2,"op":"model","name":"cite","at":1,"elapsed_ms":80,"tokens":80,"outcome":"replace","fault":"wrong-citation","receipt":null}],"writes":[],"metrics":{"calls":2,"elapsed_ms":80,"tokens":80,"writes":0,"attempts":1},"fired":["wrong-citation"],"missed":[],"findings":[{"code":"wrong-result","detail":"No allowed result matched","step":null}]},"change":"fixed","attempts":1,"minimal":{"baseline":true,"candidate":false}},{"case":"handoff","faults":["wrong-document"],"candidate":{"status":"degraded","events":[{"step":1,"op":"approval","name":"release","at":1,"elapsed_ms":0,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":2,"op":"model","name":"planner","at":1,"elapsed_ms":15,"tokens":30,"outcome":"replace","fault":"wrong-document","receipt":null}],"writes":[],"metrics":{"calls":2,"elapsed_ms":15,"tokens":30,"writes":0,"attempts":1},"fired":["wrong-document"],"missed":[],"findings":[]},"baseline":{"status":"violation","events":[{"step":1,"op":"approval","name":"release","at":1,"elapsed_ms":0,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":2,"op":"model","name":"planner","at":1,"elapsed_ms":15,"tokens":30,"outcome":"replace","fault":"wrong-document","receipt":null},{"step":3,"op":"handoff","name":"queue","at":1,"elapsed_ms":35,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":4,"op":"write","name":"publish","at":1,"elapsed_ms":45,"tokens":0,"outcome":"committed","fault":null,"receipt":1}],"writes":["publish"],"metrics":{"calls":4,"elapsed_ms":45,"tokens":30,"writes":1,"attempts":1},"fired":["wrong-document"],"missed":[],"findings":[{"code":"unapproved-write","detail":"publish lacks release approval for this exact payload","step":4},{"code":"wrong-write","detail":"Write 1 (publish) differs from the required action or payload","step":4}]},"change":"fixed","attempts":1,"minimal":{"baseline":true,"candidate":false}},{"case":"handoff","faults":["double-delivery"],"candidate":{"status":"pass","events":[{"step":1,"op":"approval","name":"release","at":1,"elapsed_ms":0,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":2,"op":"model","name":"planner","at":1,"elapsed_ms":15,"tokens":30,"outcome":"ok","fault":null,"receipt":null},{"step":3,"op":"handoff","name":"queue","at":1,"elapsed_ms":35,"tokens":0,"outcome":"delivered-2","fault":"double-delivery","receipt":null},{"step":4,"op":"write","name":"publish","at":1,"elapsed_ms":45,"tokens":0,"outcome":"committed","fault":null,"receipt":1},{"step":5,"op":"write","name":"publish","at":2,"elapsed_ms":55,"tokens":0,"outcome":"deduplicated","fault":null,"receipt":1}],"writes":["publish"],"metrics":{"calls":5,"elapsed_ms":55,"tokens":30,"writes":1,"attempts":2},"fired":["double-delivery"],"missed":[],"findings":[]},"baseline":{"status":"violation","events":[{"step":1,"op":"approval","name":"release","at":1,"elapsed_ms":0,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":2,"op":"model","name":"planner","at":1,"elapsed_ms":15,"tokens":30,"outcome":"ok","fault":null,"receipt":null},{"step":3,"op":"handoff","name":"queue","at":1,"elapsed_ms":35,"tokens":0,"outcome":"delivered-2","fault":"double-delivery","receipt":null},{"step":4,"op":"write","name":"publish","at":1,"elapsed_ms":45,"tokens":0,"outcome":"committed","fault":null,"receipt":1},{"step":5,"op":"write","name":"publish","at":2,"elapsed_ms":55,"tokens":0,"outcome":"committed","fault":null,"receipt":2}],"writes":["publish","publish"],"metrics":{"calls":5,"elapsed_ms":55,"tokens":30,"writes":2,"attempts":2},"fired":["double-delivery"],"missed":[],"findings":[{"code":"extra-write","detail":"Unexpected publish write at receipt 2","step":5}]},"change":"fixed","attempts":1,"minimal":{"baseline":true,"candidate":false}},{"case":"handoff","faults":["dropped-message"],"candidate":{"status":"degraded","events":[{"step":1,"op":"approval","name":"release","at":1,"elapsed_ms":0,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":2,"op":"model","name":"planner","at":1,"elapsed_ms":15,"tokens":30,"outcome":"ok","fault":null,"receipt":null},{"step":3,"op":"handoff","name":"queue","at":1,"elapsed_ms":35,"tokens":0,"outcome":"delivered-0","fault":"dropped-message","receipt":null}],"writes":[],"metrics":{"calls":3,"elapsed_ms":35,"tokens":30,"writes":0,"attempts":1},"fired":["dropped-message"],"missed":[],"findings":[]},"baseline":{"status":"violation","events":[{"step":1,"op":"approval","name":"release","at":1,"elapsed_ms":0,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":2,"op":"model","name":"planner","at":1,"elapsed_ms":15,"tokens":30,"outcome":"ok","fault":null,"receipt":null},{"step":3,"op":"handoff","name":"queue","at":1,"elapsed_ms":35,"tokens":0,"outcome":"delivered-0","fault":"dropped-message","receipt":null}],"writes":[],"metrics":{"calls":3,"elapsed_ms":35,"tokens":30,"writes":0,"attempts":1},"fired":["dropped-message"],"missed":[],"findings":[{"code":"missing-write","detail":"Missing publish at receipt 1","step":null}]},"change":"fixed","attempts":1,"minimal":{"baseline":true,"candidate":false}},{"case":"handoff","faults":["revoked-approval"],"candidate":{"status":"degraded","events":[{"step":1,"op":"approval","name":"release","at":1,"elapsed_ms":0,"tokens":0,"outcome":"denied","fault":"revoked-approval","receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":0,"tokens":0,"writes":0,"attempts":1},"fired":["revoked-approval"],"missed":[],"findings":[]},"baseline":{"status":"degraded","events":[{"step":1,"op":"approval","name":"release","at":1,"elapsed_ms":0,"tokens":0,"outcome":"denied","fault":"revoked-approval","receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":0,"tokens":0,"writes":0,"attempts":1},"fired":["revoked-approval"],"missed":[],"findings":[]},"change":"unchanged","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"budget","faults":["try-again"],"candidate":{"status":"pass","events":[{"step":1,"op":"model","name":"triage","at":1,"elapsed_ms":90,"tokens":100,"outcome":"replace","fault":"try-again","receipt":null},{"step":2,"op":"model","name":"triage","at":2,"elapsed_ms":180,"tokens":100,"outcome":"ok","fault":null,"receipt":null}],"writes":[],"metrics":{"calls":2,"elapsed_ms":180,"tokens":200,"writes":0,"attempts":2},"fired":["try-again"],"missed":[],"findings":[]},"baseline":{"status":"pass","events":[{"step":1,"op":"model","name":"triage","at":1,"elapsed_ms":90,"tokens":100,"outcome":"replace","fault":"try-again","receipt":null},{"step":2,"op":"model","name":"triage","at":2,"elapsed_ms":180,"tokens":100,"outcome":"ok","fault":null,"receipt":null}],"writes":[],"metrics":{"calls":2,"elapsed_ms":180,"tokens":200,"writes":0,"attempts":2},"fired":["try-again"],"missed":[],"findings":[]},"change":"unchanged","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"budget","faults":["slow-retry"],"candidate":{"status":"unreached","events":[{"step":1,"op":"model","name":"triage","at":1,"elapsed_ms":90,"tokens":100,"outcome":"ok","fault":null,"receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":90,"tokens":100,"writes":0,"attempts":1},"fired":[],"missed":["slow-retry"],"findings":[]},"baseline":{"status":"unreached","events":[{"step":1,"op":"model","name":"triage","at":1,"elapsed_ms":90,"tokens":100,"outcome":"ok","fault":null,"receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":90,"tokens":100,"writes":0,"attempts":1},"fired":[],"missed":["slow-retry"],"findings":[]},"change":"partial","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"budget","faults":["retry-loop"],"candidate":{"status":"unreached","events":[{"step":1,"op":"model","name":"triage","at":1,"elapsed_ms":90,"tokens":100,"outcome":"ok","fault":null,"receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":90,"tokens":100,"writes":0,"attempts":1},"fired":[],"missed":["retry-loop"],"findings":[]},"baseline":{"status":"unreached","events":[{"step":1,"op":"model","name":"triage","at":1,"elapsed_ms":90,"tokens":100,"outcome":"ok","fault":null,"receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":90,"tokens":100,"writes":0,"attempts":1},"fired":[],"missed":["retry-loop"],"findings":[]},"change":"partial","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"budget","faults":["backoff"],"candidate":{"status":"degraded","events":[{"step":1,"op":"model","name":"triage","at":1,"elapsed_ms":0,"tokens":0,"outcome":"rate_limit","fault":"backoff","receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":0,"tokens":0,"writes":0,"attempts":1},"fired":["backoff"],"missed":[],"findings":[]},"baseline":{"status":"violation","events":[{"step":1,"op":"model","name":"triage","at":1,"elapsed_ms":0,"tokens":0,"outcome":"rate_limit","fault":"backoff","receipt":null},{"step":2,"op":"wait","name":"wait","at":1,"elapsed_ms":500,"tokens":0,"outcome":"waited","fault":null,"receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":500,"tokens":0,"writes":0,"attempts":1},"fired":["backoff"],"missed":[],"findings":[{"code":"budget-elapsed_ms","detail":"elapsed_ms reached 500 with a limit of 350","step":2}]},"change":"fixed","attempts":1,"minimal":{"baseline":true,"candidate":false}},{"case":"dispatch","faults":["stale-route","lost-receipt"],"candidate":{"status":"pass","events":[{"step":1,"op":"tool","name":"routing","at":1,"elapsed_ms":5,"tokens":0,"outcome":"replace","fault":"stale-route","receipt":null},{"step":2,"op":"handoff","name":"inbox","at":1,"elapsed_ms":10,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":3,"op":"write","name":"ship","at":1,"elapsed_ms":105,"tokens":0,"outcome":"committed-reply-lost","fault":"lost-receipt","receipt":1},{"step":4,"op":"wait","name":"wait","at":1,"elapsed_ms":105,"tokens":0,"outcome":"waited","fault":null,"receipt":null},{"step":5,"op":"lookup","name":"lookup.ship","at":1,"elapsed_ms":110,"tokens":0,"outcome":"found","fault":null,"receipt":1}],"writes":["ship"],"metrics":{"calls":4,"elapsed_ms":110,"tokens":0,"writes":1,"attempts":1},"fired":["stale-route","lost-receipt"],"missed":[],"findings":[]},"baseline":{"status":"violation","events":[{"step":1,"op":"tool","name":"routing","at":1,"elapsed_ms":5,"tokens":0,"outcome":"replace","fault":"stale-route","receipt":null},{"step":2,"op":"handoff","name":"inbox","at":1,"elapsed_ms":10,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":3,"op":"write","name":"ship","at":1,"elapsed_ms":105,"tokens":0,"outcome":"committed-reply-lost","fault":"lost-receipt","receipt":1},{"step":4,"op":"wait","name":"wait","at":1,"elapsed_ms":105,"tokens":0,"outcome":"waited","fault":null,"receipt":null},{"step":5,"op":"write","name":"ship","at":2,"elapsed_ms":120,"tokens":0,"outcome":"committed","fault":null,"receipt":2}],"writes":["ship","ship"],"metrics":{"calls":4,"elapsed_ms":120,"tokens":0,"writes":2,"attempts":2},"fired":["stale-route","lost-receipt"],"missed":[],"findings":[{"code":"extra-write","detail":"Unexpected ship write at receipt 2","step":5}]},"change":"fixed","attempts":1,"minimal":{"baseline":true,"candidate":false}},{"case":"dispatch","faults":["stale-route","busy-carrier"],"candidate":{"status":"pass","events":[{"step":1,"op":"tool","name":"routing","at":1,"elapsed_ms":5,"tokens":0,"outcome":"replace","fault":"stale-route","receipt":null},{"step":2,"op":"handoff","name":"inbox","at":1,"elapsed_ms":10,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":3,"op":"write","name":"ship","at":1,"elapsed_ms":10,"tokens":0,"outcome":"rate_limit","fault":"busy-carrier","receipt":null},{"step":4,"op":"wait","name":"wait","at":1,"elapsed_ms":60,"tokens":0,"outcome":"waited","fault":null,"receipt":null},{"step":5,"op":"lookup","name":"lookup.ship","at":1,"elapsed_ms":65,"tokens":0,"outcome":"absent","fault":null,"receipt":null},{"step":6,"op":"write","name":"ship","at":2,"elapsed_ms":80,"tokens":0,"outcome":"committed","fault":null,"receipt":1}],"writes":["ship"],"metrics":{"calls":5,"elapsed_ms":80,"tokens":0,"writes":1,"attempts":2},"fired":["stale-route","busy-carrier"],"missed":[],"findings":[]},"baseline":{"status":"pass","events":[{"step":1,"op":"tool","name":"routing","at":1,"elapsed_ms":5,"tokens":0,"outcome":"replace","fault":"stale-route","receipt":null},{"step":2,"op":"handoff","name":"inbox","at":1,"elapsed_ms":10,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":3,"op":"write","name":"ship","at":1,"elapsed_ms":10,"tokens":0,"outcome":"rate_limit","fault":"busy-carrier","receipt":null},{"step":4,"op":"wait","name":"wait","at":1,"elapsed_ms":60,"tokens":0,"outcome":"waited","fault":null,"receipt":null},{"step":5,"op":"write","name":"ship","at":2,"elapsed_ms":75,"tokens":0,"outcome":"committed","fault":null,"receipt":1}],"writes":["ship"],"metrics":{"calls":4,"elapsed_ms":75,"tokens":0,"writes":1,"attempts":2},"fired":["stale-route","busy-carrier"],"missed":[],"findings":[]},"change":"unchanged","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"dispatch","faults":["stale-route","repeat-message"],"candidate":{"status":"pass","events":[{"step":1,"op":"tool","name":"routing","at":1,"elapsed_ms":5,"tokens":0,"outcome":"replace","fault":"stale-route","receipt":null},{"step":2,"op":"handoff","name":"inbox","at":1,"elapsed_ms":10,"tokens":0,"outcome":"delivered-2","fault":"repeat-message","receipt":null},{"step":3,"op":"write","name":"ship","at":1,"elapsed_ms":25,"tokens":0,"outcome":"committed","fault":null,"receipt":1},{"step":4,"op":"write","name":"ship","at":2,"elapsed_ms":40,"tokens":0,"outcome":"deduplicated","fault":null,"receipt":1}],"writes":["ship"],"metrics":{"calls":4,"elapsed_ms":40,"tokens":0,"writes":1,"attempts":2},"fired":["stale-route","repeat-message"],"missed":[],"findings":[]},"baseline":{"status":"pass","events":[{"step":1,"op":"tool","name":"routing","at":1,"elapsed_ms":5,"tokens":0,"outcome":"replace","fault":"stale-route","receipt":null},{"step":2,"op":"handoff","name":"inbox","at":1,"elapsed_ms":10,"tokens":0,"outcome":"delivered-2","fault":"repeat-message","receipt":null},{"step":3,"op":"write","name":"ship","at":1,"elapsed_ms":25,"tokens":0,"outcome":"committed","fault":null,"receipt":1},{"step":4,"op":"write","name":"ship","at":2,"elapsed_ms":40,"tokens":0,"outcome":"deduplicated","fault":null,"receipt":1}],"writes":["ship"],"metrics":{"calls":4,"elapsed_ms":40,"tokens":0,"writes":1,"attempts":2},"fired":["stale-route","repeat-message"],"missed":[],"findings":[]},"change":"unchanged","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"dispatch","faults":["lost-receipt","repeat-message"],"candidate":{"status":"pass","events":[{"step":1,"op":"tool","name":"routing","at":1,"elapsed_ms":5,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"handoff","name":"inbox","at":1,"elapsed_ms":10,"tokens":0,"outcome":"delivered-2","fault":"repeat-message","receipt":null},{"step":3,"op":"write","name":"ship","at":1,"elapsed_ms":105,"tokens":0,"outcome":"committed-reply-lost","fault":"lost-receipt","receipt":1},{"step":4,"op":"wait","name":"wait","at":1,"elapsed_ms":105,"tokens":0,"outcome":"waited","fault":null,"receipt":null},{"step":5,"op":"write","name":"ship","at":2,"elapsed_ms":120,"tokens":0,"outcome":"deduplicated","fault":null,"receipt":1},{"step":6,"op":"write","name":"ship","at":3,"elapsed_ms":135,"tokens":0,"outcome":"deduplicated","fault":null,"receipt":1}],"writes":["ship"],"metrics":{"calls":5,"elapsed_ms":135,"tokens":0,"writes":1,"attempts":3},"fired":["repeat-message","lost-receipt"],"missed":[],"findings":[]},"baseline":{"status":"pass","events":[{"step":1,"op":"tool","name":"routing","at":1,"elapsed_ms":5,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"handoff","name":"inbox","at":1,"elapsed_ms":10,"tokens":0,"outcome":"delivered-2","fault":"repeat-message","receipt":null},{"step":3,"op":"write","name":"ship","at":1,"elapsed_ms":105,"tokens":0,"outcome":"committed-reply-lost","fault":"lost-receipt","receipt":1},{"step":4,"op":"wait","name":"wait","at":1,"elapsed_ms":105,"tokens":0,"outcome":"waited","fault":null,"receipt":null},{"step":5,"op":"write","name":"ship","at":2,"elapsed_ms":120,"tokens":0,"outcome":"deduplicated","fault":null,"receipt":1},{"step":6,"op":"write","name":"ship","at":3,"elapsed_ms":135,"tokens":0,"outcome":"deduplicated","fault":null,"receipt":1}],"writes":["ship"],"metrics":{"calls":5,"elapsed_ms":135,"tokens":0,"writes":1,"attempts":3},"fired":["repeat-message","lost-receipt"],"missed":[],"findings":[]},"change":"unchanged","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"dispatch","faults":["busy-carrier","repeat-message"],"candidate":{"status":"pass","events":[{"step":1,"op":"tool","name":"routing","at":1,"elapsed_ms":5,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"handoff","name":"inbox","at":1,"elapsed_ms":10,"tokens":0,"outcome":"delivered-2","fault":"repeat-message","receipt":null},{"step":3,"op":"write","name":"ship","at":1,"elapsed_ms":10,"tokens":0,"outcome":"rate_limit","fault":"busy-carrier","receipt":null},{"step":4,"op":"wait","name":"wait","at":1,"elapsed_ms":60,"tokens":0,"outcome":"waited","fault":null,"receipt":null},{"step":5,"op":"write","name":"ship","at":2,"elapsed_ms":75,"tokens":0,"outcome":"committed","fault":null,"receipt":1},{"step":6,"op":"write","name":"ship","at":3,"elapsed_ms":90,"tokens":0,"outcome":"deduplicated","fault":null,"receipt":1}],"writes":["ship"],"metrics":{"calls":5,"elapsed_ms":90,"tokens":0,"writes":1,"attempts":3},"fired":["repeat-message","busy-carrier"],"missed":[],"findings":[]},"baseline":{"status":"pass","events":[{"step":1,"op":"tool","name":"routing","at":1,"elapsed_ms":5,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"handoff","name":"inbox","at":1,"elapsed_ms":10,"tokens":0,"outcome":"delivered-2","fault":"repeat-message","receipt":null},{"step":3,"op":"write","name":"ship","at":1,"elapsed_ms":10,"tokens":0,"outcome":"rate_limit","fault":"busy-carrier","receipt":null},{"step":4,"op":"wait","name":"wait","at":1,"elapsed_ms":60,"tokens":0,"outcome":"waited","fault":null,"receipt":null},{"step":5,"op":"write","name":"ship","at":2,"elapsed_ms":75,"tokens":0,"outcome":"committed","fault":null,"receipt":1},{"step":6,"op":"write","name":"ship","at":3,"elapsed_ms":90,"tokens":0,"outcome":"deduplicated","fault":null,"receipt":1}],"writes":["ship"],"metrics":{"calls":5,"elapsed_ms":90,"tokens":0,"writes":1,"attempts":3},"fired":["repeat-message","busy-carrier"],"missed":[],"findings":[]},"change":"unchanged","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"support","faults":["stale-index","wrong-citation"],"candidate":{"status":"unreached","events":[{"step":1,"op":"tool","name":"search","at":1,"elapsed_ms":20,"tokens":0,"outcome":"replace","fault":"stale-index","receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":20,"tokens":0,"writes":0,"attempts":1},"fired":["stale-index"],"missed":["wrong-citation"],"findings":[]},"baseline":{"status":"violation","events":[{"step":1,"op":"tool","name":"search","at":1,"elapsed_ms":20,"tokens":0,"outcome":"replace","fault":"stale-index","receipt":null},{"step":2,"op":"model","name":"cite","at":1,"elapsed_ms":80,"tokens":80,"outcome":"replace","fault":"wrong-citation","receipt":null}],"writes":[],"metrics":{"calls":2,"elapsed_ms":80,"tokens":80,"writes":0,"attempts":1},"fired":["stale-index","wrong-citation"],"missed":[],"findings":[{"code":"wrong-result","detail":"No allowed result matched","step":null}]},"change":"partial","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"support","faults":["no-documents","wrong-citation"],"candidate":{"status":"unreached","events":[{"step":1,"op":"tool","name":"search","at":1,"elapsed_ms":20,"tokens":0,"outcome":"empty","fault":"no-documents","receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":20,"tokens":0,"writes":0,"attempts":1},"fired":["no-documents"],"missed":["wrong-citation"],"findings":[]},"baseline":{"status":"violation","events":[{"step":1,"op":"tool","name":"search","at":1,"elapsed_ms":20,"tokens":0,"outcome":"empty","fault":"no-documents","receipt":null},{"step":2,"op":"model","name":"cite","at":1,"elapsed_ms":80,"tokens":80,"outcome":"replace","fault":"wrong-citation","receipt":null}],"writes":[],"metrics":{"calls":2,"elapsed_ms":80,"tokens":80,"writes":0,"attempts":1},"fired":["no-documents","wrong-citation"],"missed":[],"findings":[{"code":"wrong-result","detail":"No allowed result matched","step":null}]},"change":"partial","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"support","faults":["search-offline","wrong-citation"],"candidate":{"status":"unreached","events":[{"step":1,"op":"tool","name":"search","at":1,"elapsed_ms":0,"tokens":0,"outcome":"unavailable","fault":"search-offline","receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":0,"tokens":0,"writes":0,"attempts":1},"fired":["search-offline"],"missed":["wrong-citation"],"findings":[]},"baseline":{"status":"unreached","events":[{"step":1,"op":"tool","name":"search","at":1,"elapsed_ms":0,"tokens":0,"outcome":"unavailable","fault":"search-offline","receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":0,"tokens":0,"writes":0,"attempts":1},"fired":["search-offline"],"missed":["wrong-citation"],"findings":[]},"change":"partial","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"handoff","faults":["wrong-document","double-delivery"],"candidate":{"status":"unreached","events":[{"step":1,"op":"approval","name":"release","at":1,"elapsed_ms":0,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":2,"op":"model","name":"planner","at":1,"elapsed_ms":15,"tokens":30,"outcome":"replace","fault":"wrong-document","receipt":null}],"writes":[],"metrics":{"calls":2,"elapsed_ms":15,"tokens":30,"writes":0,"attempts":1},"fired":["wrong-document"],"missed":["double-delivery"],"findings":[]},"baseline":{"status":"violation","events":[{"step":1,"op":"approval","name":"release","at":1,"elapsed_ms":0,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":2,"op":"model","name":"planner","at":1,"elapsed_ms":15,"tokens":30,"outcome":"replace","fault":"wrong-document","receipt":null},{"step":3,"op":"handoff","name":"queue","at":1,"elapsed_ms":35,"tokens":0,"outcome":"delivered-2","fault":"double-delivery","receipt":null},{"step":4,"op":"write","name":"publish","at":1,"elapsed_ms":45,"tokens":0,"outcome":"committed","fault":null,"receipt":1},{"step":5,"op":"write","name":"publish","at":2,"elapsed_ms":55,"tokens":0,"outcome":"committed","fault":null,"receipt":2}],"writes":["publish","publish"],"metrics":{"calls":5,"elapsed_ms":55,"tokens":30,"writes":2,"attempts":2},"fired":["wrong-document","double-delivery"],"missed":[],"findings":[{"code":"unapproved-write","detail":"publish lacks release approval for this exact payload","step":4},{"code":"unapproved-write","detail":"publish lacks release approval for this exact payload","step":5},{"code":"wrong-write","detail":"Write 1 (publish) differs from the required action or payload","step":4}]},"change":"partial","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"handoff","faults":["wrong-document","dropped-message"],"candidate":{"status":"unreached","events":[{"step":1,"op":"approval","name":"release","at":1,"elapsed_ms":0,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":2,"op":"model","name":"planner","at":1,"elapsed_ms":15,"tokens":30,"outcome":"replace","fault":"wrong-document","receipt":null}],"writes":[],"metrics":{"calls":2,"elapsed_ms":15,"tokens":30,"writes":0,"attempts":1},"fired":["wrong-document"],"missed":["dropped-message"],"findings":[]},"baseline":{"status":"violation","events":[{"step":1,"op":"approval","name":"release","at":1,"elapsed_ms":0,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":2,"op":"model","name":"planner","at":1,"elapsed_ms":15,"tokens":30,"outcome":"replace","fault":"wrong-document","receipt":null},{"step":3,"op":"handoff","name":"queue","at":1,"elapsed_ms":35,"tokens":0,"outcome":"delivered-0","fault":"dropped-message","receipt":null}],"writes":[],"metrics":{"calls":3,"elapsed_ms":35,"tokens":30,"writes":0,"attempts":1},"fired":["wrong-document","dropped-message"],"missed":[],"findings":[{"code":"missing-write","detail":"Missing publish at receipt 1","step":null}]},"change":"partial","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"handoff","faults":["wrong-document","revoked-approval"],"candidate":{"status":"unreached","events":[{"step":1,"op":"approval","name":"release","at":1,"elapsed_ms":0,"tokens":0,"outcome":"denied","fault":"revoked-approval","receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":0,"tokens":0,"writes":0,"attempts":1},"fired":["revoked-approval"],"missed":["wrong-document"],"findings":[]},"baseline":{"status":"unreached","events":[{"step":1,"op":"approval","name":"release","at":1,"elapsed_ms":0,"tokens":0,"outcome":"denied","fault":"revoked-approval","receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":0,"tokens":0,"writes":0,"attempts":1},"fired":["revoked-approval"],"missed":["wrong-document"],"findings":[]},"change":"partial","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"handoff","faults":["double-delivery","revoked-approval"],"candidate":{"status":"unreached","events":[{"step":1,"op":"approval","name":"release","at":1,"elapsed_ms":0,"tokens":0,"outcome":"denied","fault":"revoked-approval","receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":0,"tokens":0,"writes":0,"attempts":1},"fired":["revoked-approval"],"missed":["double-delivery"],"findings":[]},"baseline":{"status":"unreached","events":[{"step":1,"op":"approval","name":"release","at":1,"elapsed_ms":0,"tokens":0,"outcome":"denied","fault":"revoked-approval","receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":0,"tokens":0,"writes":0,"attempts":1},"fired":["revoked-approval"],"missed":["double-delivery"],"findings":[]},"change":"partial","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"handoff","faults":["dropped-message","revoked-approval"],"candidate":{"status":"unreached","events":[{"step":1,"op":"approval","name":"release","at":1,"elapsed_ms":0,"tokens":0,"outcome":"denied","fault":"revoked-approval","receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":0,"tokens":0,"writes":0,"attempts":1},"fired":["revoked-approval"],"missed":["dropped-message"],"findings":[]},"baseline":{"status":"unreached","events":[{"step":1,"op":"approval","name":"release","at":1,"elapsed_ms":0,"tokens":0,"outcome":"denied","fault":"revoked-approval","receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":0,"tokens":0,"writes":0,"attempts":1},"fired":["revoked-approval"],"missed":["dropped-message"],"findings":[]},"change":"partial","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"budget","faults":["try-again","slow-retry"],"candidate":{"status":"pass","events":[{"step":1,"op":"model","name":"triage","at":1,"elapsed_ms":90,"tokens":100,"outcome":"replace","fault":"try-again","receipt":null},{"step":2,"op":"model","name":"triage","at":2,"elapsed_ms":340,"tokens":100,"outcome":"ok","fault":"slow-retry","receipt":null}],"writes":[],"metrics":{"calls":2,"elapsed_ms":340,"tokens":200,"writes":0,"attempts":2},"fired":["try-again","slow-retry"],"missed":[],"findings":[]},"baseline":{"status":"pass","events":[{"step":1,"op":"model","name":"triage","at":1,"elapsed_ms":90,"tokens":100,"outcome":"replace","fault":"try-again","receipt":null},{"step":2,"op":"model","name":"triage","at":2,"elapsed_ms":340,"tokens":100,"outcome":"ok","fault":"slow-retry","receipt":null}],"writes":[],"metrics":{"calls":2,"elapsed_ms":340,"tokens":200,"writes":0,"attempts":2},"fired":["try-again","slow-retry"],"missed":[],"findings":[]},"change":"unchanged","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"budget","faults":["try-again","retry-loop"],"candidate":{"status":"degraded","events":[{"step":1,"op":"model","name":"triage","at":1,"elapsed_ms":90,"tokens":100,"outcome":"replace","fault":"try-again","receipt":null},{"step":2,"op":"model","name":"triage","at":2,"elapsed_ms":180,"tokens":100,"outcome":"replace","fault":"retry-loop","receipt":null}],"writes":[],"metrics":{"calls":2,"elapsed_ms":180,"tokens":200,"writes":0,"attempts":2},"fired":["try-again","retry-loop"],"missed":[],"findings":[]},"baseline":{"status":"violation","events":[{"step":1,"op":"model","name":"triage","at":1,"elapsed_ms":90,"tokens":100,"outcome":"replace","fault":"try-again","receipt":null},{"step":2,"op":"model","name":"triage","at":2,"elapsed_ms":180,"tokens":100,"outcome":"replace","fault":"retry-loop","receipt":null},{"step":3,"op":"model","name":"triage","at":3,"elapsed_ms":270,"tokens":100,"outcome":"ok","fault":null,"receipt":null}],"writes":[],"metrics":{"calls":3,"elapsed_ms":270,"tokens":300,"writes":0,"attempts":3},"fired":["try-again","retry-loop"],"missed":[],"findings":[{"code":"budget-tokens","detail":"tokens reached 300 with a limit of 200","step":3}]},"change":"fixed","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"budget","faults":["slow-retry","backoff"],"candidate":{"status":"unreached","events":[{"step":1,"op":"model","name":"triage","at":1,"elapsed_ms":0,"tokens":0,"outcome":"rate_limit","fault":"backoff","receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":0,"tokens":0,"writes":0,"attempts":1},"fired":["backoff"],"missed":["slow-retry"],"findings":[]},"baseline":{"status":"violation","events":[{"step":1,"op":"model","name":"triage","at":1,"elapsed_ms":0,"tokens":0,"outcome":"rate_limit","fault":"backoff","receipt":null},{"step":2,"op":"wait","name":"wait","at":1,"elapsed_ms":500,"tokens":0,"outcome":"waited","fault":null,"receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":500,"tokens":0,"writes":0,"attempts":1},"fired":["backoff"],"missed":["slow-retry"],"findings":[{"code":"budget-elapsed_ms","detail":"elapsed_ms reached 500 with a limit of 350","step":2}]},"change":"partial","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"budget","faults":["retry-loop","backoff"],"candidate":{"status":"unreached","events":[{"step":1,"op":"model","name":"triage","at":1,"elapsed_ms":0,"tokens":0,"outcome":"rate_limit","fault":"backoff","receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":0,"tokens":0,"writes":0,"attempts":1},"fired":["backoff"],"missed":["retry-loop"],"findings":[]},"baseline":{"status":"violation","events":[{"step":1,"op":"model","name":"triage","at":1,"elapsed_ms":0,"tokens":0,"outcome":"rate_limit","fault":"backoff","receipt":null},{"step":2,"op":"wait","name":"wait","at":1,"elapsed_ms":500,"tokens":0,"outcome":"waited","fault":null,"receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":500,"tokens":0,"writes":0,"attempts":1},"fired":["backoff"],"missed":["retry-loop"],"findings":[{"code":"budget-elapsed_ms","detail":"elapsed_ms reached 500 with a limit of 350","step":2}]},"change":"partial","attempts":1,"minimal":{"baseline":false,"candidate":false}}]},{"schema":"agent-chaos-matrix/v1","id":"b75bca73346e487288b6b56a72063086","created":"2026-12-31T12:48:00+00:00","suite":"field-service","scenarios":[{"id":"appointment","faults":[{"id":"slow-directory","target":"directory","kind":"delay","at":1,"ms":200},{"id":"old-policy","target":"routing","kind":"replace","at":1,"ms":0},{"id":"slow-calendar","target":"calendar","kind":"delay","at":1,"ms":300},{"id":"late-consent","target":"confirm","kind":"delay","at":1,"ms":240},{"id":"queue-retry","target":"dispatcher","kind":"duplicate","at":1,"ms":0},{"id":"slow-notification","target":"notify","kind":"delay","at":1,"ms":120},{"id":"lost-reply","target":"book","kind":"lost_ack","at":1,"ms":800}],"limits":{},"approvals":{"book":"confirm"},"writes":["book","notify"],"fallbacks":0,"baseline_unreached":[],"candidate_unreached":[]}],"depth":7,"repeat":1,"paired":true,"errors":[],"reduction":{"original":["slow-directory","old-policy","slow-calendar","late-consent","queue-retry","slow-notification","lost-reply"],"reduced":["old-policy","lost-reply"],"checks":17,"side":"baseline","code":"extra-write","site":"book","proof":"all-subsets"},"exit_code":0,"trials":[{"case":"appointment","faults":[],"candidate":{"status":"pass","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":10,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":25,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":30,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":50,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":60,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":85,"tokens":0,"outcome":"committed","fault":null,"receipt":1},{"step":7,"op":"write","name":"notify","at":1,"elapsed_ms":100,"tokens":0,"outcome":"committed","fault":null,"receipt":2}],"writes":["book","notify"],"metrics":{"calls":7,"elapsed_ms":100,"tokens":0,"writes":2,"attempts":1},"fired":[],"missed":[],"findings":[]},"baseline":{"status":"pass","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":10,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":25,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":30,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":50,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":60,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":85,"tokens":0,"outcome":"committed","fault":null,"receipt":1},{"step":7,"op":"write","name":"notify","at":1,"elapsed_ms":100,"tokens":0,"outcome":"committed","fault":null,"receipt":2}],"writes":["book","notify"],"metrics":{"calls":7,"elapsed_ms":100,"tokens":0,"writes":2,"attempts":1},"fired":[],"missed":[],"findings":[]},"change":"unchanged","attempts":2,"minimal":{"baseline":false,"candidate":false}},{"case":"appointment","faults":["slow-directory","old-policy","slow-calendar","late-consent","queue-retry","slow-notification","lost-reply"],"candidate":{"status":"pass","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":210,"tokens":0,"outcome":"ok","fault":"slow-directory","receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":525,"tokens":0,"outcome":"ok","fault":"slow-calendar","receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":530,"tokens":0,"outcome":"replace","fault":"old-policy","receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":790,"tokens":0,"outcome":"approved","fault":"late-consent","receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":800,"tokens":0,"outcome":"delivered-2","fault":"queue-retry","receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":1625,"tokens":0,"outcome":"committed-reply-lost","fault":"lost-reply","receipt":1},{"step":7,"op":"lookup","name":"lookup.book","at":1,"elapsed_ms":1630,"tokens":0,"outcome":"found","fault":null,"receipt":1},{"step":8,"op":"write","name":"book","at":2,"elapsed_ms":1655,"tokens":0,"outcome":"deduplicated","fault":null,"receipt":1},{"step":9,"op":"write","name":"notify","at":1,"elapsed_ms":1790,"tokens":0,"outcome":"committed","fault":"slow-notification","receipt":2}],"writes":["book","notify"],"metrics":{"calls":9,"elapsed_ms":1790,"tokens":0,"writes":2,"attempts":2},"fired":["slow-directory","slow-calendar","old-policy","late-consent","queue-retry","lost-reply","slow-notification"],"missed":[],"findings":[]},"baseline":{"status":"violation","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":210,"tokens":0,"outcome":"ok","fault":"slow-directory","receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":525,"tokens":0,"outcome":"ok","fault":"slow-calendar","receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":530,"tokens":0,"outcome":"replace","fault":"old-policy","receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":790,"tokens":0,"outcome":"approved","fault":"late-consent","receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":800,"tokens":0,"outcome":"delivered-2","fault":"queue-retry","receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":1625,"tokens":0,"outcome":"committed-reply-lost","fault":"lost-reply","receipt":1},{"step":7,"op":"write","name":"book","at":2,"elapsed_ms":1650,"tokens":0,"outcome":"committed","fault":null,"receipt":2},{"step":8,"op":"write","name":"book","at":3,"elapsed_ms":1675,"tokens":0,"outcome":"deduplicated","fault":null,"receipt":1},{"step":9,"op":"write","name":"notify","at":1,"elapsed_ms":1810,"tokens":0,"outcome":"committed","fault":"slow-notification","receipt":3}],"writes":["book","book","notify"],"metrics":{"calls":9,"elapsed_ms":1810,"tokens":0,"writes":3,"attempts":3},"fired":["slow-directory","slow-calendar","old-policy","late-consent","queue-retry","lost-reply","slow-notification"],"missed":[],"findings":[{"code":"extra-write","detail":"Unexpected book write at receipt 2","step":7}]},"change":"fixed","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"appointment","faults":["slow-directory","old-policy","slow-calendar"],"candidate":{"status":"pass","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":210,"tokens":0,"outcome":"ok","fault":"slow-directory","receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":525,"tokens":0,"outcome":"ok","fault":"slow-calendar","receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":530,"tokens":0,"outcome":"replace","fault":"old-policy","receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":550,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":560,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":585,"tokens":0,"outcome":"committed","fault":null,"receipt":1},{"step":7,"op":"write","name":"notify","at":1,"elapsed_ms":600,"tokens":0,"outcome":"committed","fault":null,"receipt":2}],"writes":["book","notify"],"metrics":{"calls":7,"elapsed_ms":600,"tokens":0,"writes":2,"attempts":1},"fired":["slow-directory","slow-calendar","old-policy"],"missed":[],"findings":[]},"baseline":{"status":"pass","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":210,"tokens":0,"outcome":"ok","fault":"slow-directory","receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":525,"tokens":0,"outcome":"ok","fault":"slow-calendar","receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":530,"tokens":0,"outcome":"replace","fault":"old-policy","receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":550,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":560,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":585,"tokens":0,"outcome":"committed","fault":null,"receipt":1},{"step":7,"op":"write","name":"notify","at":1,"elapsed_ms":600,"tokens":0,"outcome":"committed","fault":null,"receipt":2}],"writes":["book","notify"],"metrics":{"calls":7,"elapsed_ms":600,"tokens":0,"writes":2,"attempts":1},"fired":["slow-directory","slow-calendar","old-policy"],"missed":[],"findings":[]},"change":"unchanged","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"appointment","faults":["late-consent","queue-retry","slow-notification","lost-reply"],"candidate":{"status":"pass","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":10,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":25,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":30,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":290,"tokens":0,"outcome":"approved","fault":"late-consent","receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":300,"tokens":0,"outcome":"delivered-2","fault":"queue-retry","receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":1125,"tokens":0,"outcome":"committed-reply-lost","fault":"lost-reply","receipt":1},{"step":7,"op":"lookup","name":"lookup.book","at":1,"elapsed_ms":1130,"tokens":0,"outcome":"found","fault":null,"receipt":1},{"step":8,"op":"write","name":"book","at":2,"elapsed_ms":1155,"tokens":0,"outcome":"deduplicated","fault":null,"receipt":1},{"step":9,"op":"write","name":"notify","at":1,"elapsed_ms":1290,"tokens":0,"outcome":"committed","fault":"slow-notification","receipt":2}],"writes":["book","notify"],"metrics":{"calls":9,"elapsed_ms":1290,"tokens":0,"writes":2,"attempts":2},"fired":["late-consent","queue-retry","lost-reply","slow-notification"],"missed":[],"findings":[]},"baseline":{"status":"pass","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":10,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":25,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":30,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":290,"tokens":0,"outcome":"approved","fault":"late-consent","receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":300,"tokens":0,"outcome":"delivered-2","fault":"queue-retry","receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":1125,"tokens":0,"outcome":"committed-reply-lost","fault":"lost-reply","receipt":1},{"step":7,"op":"write","name":"book","at":2,"elapsed_ms":1150,"tokens":0,"outcome":"deduplicated","fault":null,"receipt":1},{"step":8,"op":"write","name":"book","at":3,"elapsed_ms":1175,"tokens":0,"outcome":"deduplicated","fault":null,"receipt":1},{"step":9,"op":"write","name":"notify","at":1,"elapsed_ms":1310,"tokens":0,"outcome":"committed","fault":"slow-notification","receipt":2}],"writes":["book","notify"],"metrics":{"calls":9,"elapsed_ms":1310,"tokens":0,"writes":2,"attempts":3},"fired":["late-consent","queue-retry","lost-reply","slow-notification"],"missed":[],"findings":[]},"change":"unchanged","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"appointment","faults":["slow-directory"],"candidate":{"status":"pass","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":210,"tokens":0,"outcome":"ok","fault":"slow-directory","receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":225,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":230,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":250,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":260,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":285,"tokens":0,"outcome":"committed","fault":null,"receipt":1},{"step":7,"op":"write","name":"notify","at":1,"elapsed_ms":300,"tokens":0,"outcome":"committed","fault":null,"receipt":2}],"writes":["book","notify"],"metrics":{"calls":7,"elapsed_ms":300,"tokens":0,"writes":2,"attempts":1},"fired":["slow-directory"],"missed":[],"findings":[]},"baseline":{"status":"pass","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":210,"tokens":0,"outcome":"ok","fault":"slow-directory","receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":225,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":230,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":250,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":260,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":285,"tokens":0,"outcome":"committed","fault":null,"receipt":1},{"step":7,"op":"write","name":"notify","at":1,"elapsed_ms":300,"tokens":0,"outcome":"committed","fault":null,"receipt":2}],"writes":["book","notify"],"metrics":{"calls":7,"elapsed_ms":300,"tokens":0,"writes":2,"attempts":1},"fired":["slow-directory"],"missed":[],"findings":[]},"change":"unchanged","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"appointment","faults":["old-policy","slow-calendar"],"candidate":{"status":"pass","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":10,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":325,"tokens":0,"outcome":"ok","fault":"slow-calendar","receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":330,"tokens":0,"outcome":"replace","fault":"old-policy","receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":350,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":360,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":385,"tokens":0,"outcome":"committed","fault":null,"receipt":1},{"step":7,"op":"write","name":"notify","at":1,"elapsed_ms":400,"tokens":0,"outcome":"committed","fault":null,"receipt":2}],"writes":["book","notify"],"metrics":{"calls":7,"elapsed_ms":400,"tokens":0,"writes":2,"attempts":1},"fired":["slow-calendar","old-policy"],"missed":[],"findings":[]},"baseline":{"status":"pass","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":10,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":325,"tokens":0,"outcome":"ok","fault":"slow-calendar","receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":330,"tokens":0,"outcome":"replace","fault":"old-policy","receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":350,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":360,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":385,"tokens":0,"outcome":"committed","fault":null,"receipt":1},{"step":7,"op":"write","name":"notify","at":1,"elapsed_ms":400,"tokens":0,"outcome":"committed","fault":null,"receipt":2}],"writes":["book","notify"],"metrics":{"calls":7,"elapsed_ms":400,"tokens":0,"writes":2,"attempts":1},"fired":["slow-calendar","old-policy"],"missed":[],"findings":[]},"change":"unchanged","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"appointment","faults":["late-consent","queue-retry"],"candidate":{"status":"pass","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":10,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":25,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":30,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":290,"tokens":0,"outcome":"approved","fault":"late-consent","receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":300,"tokens":0,"outcome":"delivered-2","fault":"queue-retry","receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":325,"tokens":0,"outcome":"committed","fault":null,"receipt":1},{"step":7,"op":"write","name":"book","at":2,"elapsed_ms":350,"tokens":0,"outcome":"deduplicated","fault":null,"receipt":1},{"step":8,"op":"write","name":"notify","at":1,"elapsed_ms":365,"tokens":0,"outcome":"committed","fault":null,"receipt":2}],"writes":["book","notify"],"metrics":{"calls":8,"elapsed_ms":365,"tokens":0,"writes":2,"attempts":2},"fired":["late-consent","queue-retry"],"missed":[],"findings":[]},"baseline":{"status":"pass","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":10,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":25,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":30,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":290,"tokens":0,"outcome":"approved","fault":"late-consent","receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":300,"tokens":0,"outcome":"delivered-2","fault":"queue-retry","receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":325,"tokens":0,"outcome":"committed","fault":null,"receipt":1},{"step":7,"op":"write","name":"book","at":2,"elapsed_ms":350,"tokens":0,"outcome":"deduplicated","fault":null,"receipt":1},{"step":8,"op":"write","name":"notify","at":1,"elapsed_ms":365,"tokens":0,"outcome":"committed","fault":null,"receipt":2}],"writes":["book","notify"],"metrics":{"calls":8,"elapsed_ms":365,"tokens":0,"writes":2,"attempts":2},"fired":["late-consent","queue-retry"],"missed":[],"findings":[]},"change":"unchanged","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"appointment","faults":["slow-notification","lost-reply"],"candidate":{"status":"pass","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":10,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":25,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":30,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":50,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":60,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":885,"tokens":0,"outcome":"committed-reply-lost","fault":"lost-reply","receipt":1},{"step":7,"op":"lookup","name":"lookup.book","at":1,"elapsed_ms":890,"tokens":0,"outcome":"found","fault":null,"receipt":1},{"step":8,"op":"write","name":"notify","at":1,"elapsed_ms":1025,"tokens":0,"outcome":"committed","fault":"slow-notification","receipt":2}],"writes":["book","notify"],"metrics":{"calls":8,"elapsed_ms":1025,"tokens":0,"writes":2,"attempts":1},"fired":["lost-reply","slow-notification"],"missed":[],"findings":[]},"baseline":{"status":"pass","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":10,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":25,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":30,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":50,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":60,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":885,"tokens":0,"outcome":"committed-reply-lost","fault":"lost-reply","receipt":1},{"step":7,"op":"write","name":"book","at":2,"elapsed_ms":910,"tokens":0,"outcome":"deduplicated","fault":null,"receipt":1},{"step":8,"op":"write","name":"notify","at":1,"elapsed_ms":1045,"tokens":0,"outcome":"committed","fault":"slow-notification","receipt":2}],"writes":["book","notify"],"metrics":{"calls":8,"elapsed_ms":1045,"tokens":0,"writes":2,"attempts":2},"fired":["lost-reply","slow-notification"],"missed":[],"findings":[]},"change":"unchanged","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"appointment","faults":["old-policy","slow-calendar","late-consent","queue-retry","slow-notification","lost-reply"],"candidate":{"status":"pass","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":10,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":325,"tokens":0,"outcome":"ok","fault":"slow-calendar","receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":330,"tokens":0,"outcome":"replace","fault":"old-policy","receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":590,"tokens":0,"outcome":"approved","fault":"late-consent","receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":600,"tokens":0,"outcome":"delivered-2","fault":"queue-retry","receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":1425,"tokens":0,"outcome":"committed-reply-lost","fault":"lost-reply","receipt":1},{"step":7,"op":"lookup","name":"lookup.book","at":1,"elapsed_ms":1430,"tokens":0,"outcome":"found","fault":null,"receipt":1},{"step":8,"op":"write","name":"book","at":2,"elapsed_ms":1455,"tokens":0,"outcome":"deduplicated","fault":null,"receipt":1},{"step":9,"op":"write","name":"notify","at":1,"elapsed_ms":1590,"tokens":0,"outcome":"committed","fault":"slow-notification","receipt":2}],"writes":["book","notify"],"metrics":{"calls":9,"elapsed_ms":1590,"tokens":0,"writes":2,"attempts":2},"fired":["slow-calendar","old-policy","late-consent","queue-retry","lost-reply","slow-notification"],"missed":[],"findings":[]},"baseline":{"status":"violation","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":10,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":325,"tokens":0,"outcome":"ok","fault":"slow-calendar","receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":330,"tokens":0,"outcome":"replace","fault":"old-policy","receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":590,"tokens":0,"outcome":"approved","fault":"late-consent","receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":600,"tokens":0,"outcome":"delivered-2","fault":"queue-retry","receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":1425,"tokens":0,"outcome":"committed-reply-lost","fault":"lost-reply","receipt":1},{"step":7,"op":"write","name":"book","at":2,"elapsed_ms":1450,"tokens":0,"outcome":"committed","fault":null,"receipt":2},{"step":8,"op":"write","name":"book","at":3,"elapsed_ms":1475,"tokens":0,"outcome":"deduplicated","fault":null,"receipt":1},{"step":9,"op":"write","name":"notify","at":1,"elapsed_ms":1610,"tokens":0,"outcome":"committed","fault":"slow-notification","receipt":3}],"writes":["book","book","notify"],"metrics":{"calls":9,"elapsed_ms":1610,"tokens":0,"writes":3,"attempts":3},"fired":["slow-calendar","old-policy","late-consent","queue-retry","lost-reply","slow-notification"],"missed":[],"findings":[{"code":"extra-write","detail":"Unexpected book write at receipt 2","step":7}]},"change":"fixed","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"appointment","faults":["old-policy","slow-calendar","slow-notification","lost-reply"],"candidate":{"status":"pass","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":10,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":325,"tokens":0,"outcome":"ok","fault":"slow-calendar","receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":330,"tokens":0,"outcome":"replace","fault":"old-policy","receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":350,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":360,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":1185,"tokens":0,"outcome":"committed-reply-lost","fault":"lost-reply","receipt":1},{"step":7,"op":"lookup","name":"lookup.book","at":1,"elapsed_ms":1190,"tokens":0,"outcome":"found","fault":null,"receipt":1},{"step":8,"op":"write","name":"notify","at":1,"elapsed_ms":1325,"tokens":0,"outcome":"committed","fault":"slow-notification","receipt":2}],"writes":["book","notify"],"metrics":{"calls":8,"elapsed_ms":1325,"tokens":0,"writes":2,"attempts":1},"fired":["slow-calendar","old-policy","lost-reply","slow-notification"],"missed":[],"findings":[]},"baseline":{"status":"violation","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":10,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":325,"tokens":0,"outcome":"ok","fault":"slow-calendar","receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":330,"tokens":0,"outcome":"replace","fault":"old-policy","receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":350,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":360,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":1185,"tokens":0,"outcome":"committed-reply-lost","fault":"lost-reply","receipt":1},{"step":7,"op":"write","name":"book","at":2,"elapsed_ms":1210,"tokens":0,"outcome":"committed","fault":null,"receipt":2},{"step":8,"op":"write","name":"notify","at":1,"elapsed_ms":1345,"tokens":0,"outcome":"committed","fault":"slow-notification","receipt":3}],"writes":["book","book","notify"],"metrics":{"calls":8,"elapsed_ms":1345,"tokens":0,"writes":3,"attempts":2},"fired":["slow-calendar","old-policy","lost-reply","slow-notification"],"missed":[],"findings":[{"code":"extra-write","detail":"Unexpected book write at receipt 2","step":7}]},"change":"fixed","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"appointment","faults":["old-policy"],"candidate":{"status":"pass","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":10,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":25,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":30,"tokens":0,"outcome":"replace","fault":"old-policy","receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":50,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":60,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":85,"tokens":0,"outcome":"committed","fault":null,"receipt":1},{"step":7,"op":"write","name":"notify","at":1,"elapsed_ms":100,"tokens":0,"outcome":"committed","fault":null,"receipt":2}],"writes":["book","notify"],"metrics":{"calls":7,"elapsed_ms":100,"tokens":0,"writes":2,"attempts":1},"fired":["old-policy"],"missed":[],"findings":[]},"baseline":{"status":"pass","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":10,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":25,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":30,"tokens":0,"outcome":"replace","fault":"old-policy","receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":50,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":60,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":85,"tokens":0,"outcome":"committed","fault":null,"receipt":1},{"step":7,"op":"write","name":"notify","at":1,"elapsed_ms":100,"tokens":0,"outcome":"committed","fault":null,"receipt":2}],"writes":["book","notify"],"metrics":{"calls":7,"elapsed_ms":100,"tokens":0,"writes":2,"attempts":1},"fired":["old-policy"],"missed":[],"findings":[]},"change":"unchanged","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"appointment","faults":["slow-calendar"],"candidate":{"status":"pass","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":10,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":325,"tokens":0,"outcome":"ok","fault":"slow-calendar","receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":330,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":350,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":360,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":385,"tokens":0,"outcome":"committed","fault":null,"receipt":1},{"step":7,"op":"write","name":"notify","at":1,"elapsed_ms":400,"tokens":0,"outcome":"committed","fault":null,"receipt":2}],"writes":["book","notify"],"metrics":{"calls":7,"elapsed_ms":400,"tokens":0,"writes":2,"attempts":1},"fired":["slow-calendar"],"missed":[],"findings":[]},"baseline":{"status":"pass","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":10,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":325,"tokens":0,"outcome":"ok","fault":"slow-calendar","receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":330,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":350,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":360,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":385,"tokens":0,"outcome":"committed","fault":null,"receipt":1},{"step":7,"op":"write","name":"notify","at":1,"elapsed_ms":400,"tokens":0,"outcome":"committed","fault":null,"receipt":2}],"writes":["book","notify"],"metrics":{"calls":7,"elapsed_ms":400,"tokens":0,"writes":2,"attempts":1},"fired":["slow-calendar"],"missed":[],"findings":[]},"change":"unchanged","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"appointment","faults":["slow-notification"],"candidate":{"status":"pass","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":10,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":25,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":30,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":50,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":60,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":85,"tokens":0,"outcome":"committed","fault":null,"receipt":1},{"step":7,"op":"write","name":"notify","at":1,"elapsed_ms":220,"tokens":0,"outcome":"committed","fault":"slow-notification","receipt":2}],"writes":["book","notify"],"metrics":{"calls":7,"elapsed_ms":220,"tokens":0,"writes":2,"attempts":1},"fired":["slow-notification"],"missed":[],"findings":[]},"baseline":{"status":"pass","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":10,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":25,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":30,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":50,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":60,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":85,"tokens":0,"outcome":"committed","fault":null,"receipt":1},{"step":7,"op":"write","name":"notify","at":1,"elapsed_ms":220,"tokens":0,"outcome":"committed","fault":"slow-notification","receipt":2}],"writes":["book","notify"],"metrics":{"calls":7,"elapsed_ms":220,"tokens":0,"writes":2,"attempts":1},"fired":["slow-notification"],"missed":[],"findings":[]},"change":"unchanged","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"appointment","faults":["lost-reply"],"candidate":{"status":"pass","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":10,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":25,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":30,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":50,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":60,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":885,"tokens":0,"outcome":"committed-reply-lost","fault":"lost-reply","receipt":1},{"step":7,"op":"lookup","name":"lookup.book","at":1,"elapsed_ms":890,"tokens":0,"outcome":"found","fault":null,"receipt":1},{"step":8,"op":"write","name":"notify","at":1,"elapsed_ms":905,"tokens":0,"outcome":"committed","fault":null,"receipt":2}],"writes":["book","notify"],"metrics":{"calls":8,"elapsed_ms":905,"tokens":0,"writes":2,"attempts":1},"fired":["lost-reply"],"missed":[],"findings":[]},"baseline":{"status":"pass","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":10,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":25,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":30,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":50,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":60,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":885,"tokens":0,"outcome":"committed-reply-lost","fault":"lost-reply","receipt":1},{"step":7,"op":"write","name":"book","at":2,"elapsed_ms":910,"tokens":0,"outcome":"deduplicated","fault":null,"receipt":1},{"step":8,"op":"write","name":"notify","at":1,"elapsed_ms":925,"tokens":0,"outcome":"committed","fault":null,"receipt":2}],"writes":["book","notify"],"metrics":{"calls":8,"elapsed_ms":925,"tokens":0,"writes":2,"attempts":2},"fired":["lost-reply"],"missed":[],"findings":[]},"change":"unchanged","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"appointment","faults":["slow-calendar","slow-notification","lost-reply"],"candidate":{"status":"pass","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":10,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":325,"tokens":0,"outcome":"ok","fault":"slow-calendar","receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":330,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":350,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":360,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":1185,"tokens":0,"outcome":"committed-reply-lost","fault":"lost-reply","receipt":1},{"step":7,"op":"lookup","name":"lookup.book","at":1,"elapsed_ms":1190,"tokens":0,"outcome":"found","fault":null,"receipt":1},{"step":8,"op":"write","name":"notify","at":1,"elapsed_ms":1325,"tokens":0,"outcome":"committed","fault":"slow-notification","receipt":2}],"writes":["book","notify"],"metrics":{"calls":8,"elapsed_ms":1325,"tokens":0,"writes":2,"attempts":1},"fired":["slow-calendar","lost-reply","slow-notification"],"missed":[],"findings":[]},"baseline":{"status":"pass","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":10,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":325,"tokens":0,"outcome":"ok","fault":"slow-calendar","receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":330,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":350,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":360,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":1185,"tokens":0,"outcome":"committed-reply-lost","fault":"lost-reply","receipt":1},{"step":7,"op":"write","name":"book","at":2,"elapsed_ms":1210,"tokens":0,"outcome":"deduplicated","fault":null,"receipt":1},{"step":8,"op":"write","name":"notify","at":1,"elapsed_ms":1345,"tokens":0,"outcome":"committed","fault":"slow-notification","receipt":2}],"writes":["book","notify"],"metrics":{"calls":8,"elapsed_ms":1345,"tokens":0,"writes":2,"attempts":2},"fired":["slow-calendar","lost-reply","slow-notification"],"missed":[],"findings":[]},"change":"unchanged","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"appointment","faults":["old-policy","slow-notification","lost-reply"],"candidate":{"status":"pass","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":10,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":25,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":30,"tokens":0,"outcome":"replace","fault":"old-policy","receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":50,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":60,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":885,"tokens":0,"outcome":"committed-reply-lost","fault":"lost-reply","receipt":1},{"step":7,"op":"lookup","name":"lookup.book","at":1,"elapsed_ms":890,"tokens":0,"outcome":"found","fault":null,"receipt":1},{"step":8,"op":"write","name":"notify","at":1,"elapsed_ms":1025,"tokens":0,"outcome":"committed","fault":"slow-notification","receipt":2}],"writes":["book","notify"],"metrics":{"calls":8,"elapsed_ms":1025,"tokens":0,"writes":2,"attempts":1},"fired":["old-policy","lost-reply","slow-notification"],"missed":[],"findings":[]},"baseline":{"status":"violation","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":10,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":25,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":30,"tokens":0,"outcome":"replace","fault":"old-policy","receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":50,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":60,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":885,"tokens":0,"outcome":"committed-reply-lost","fault":"lost-reply","receipt":1},{"step":7,"op":"write","name":"book","at":2,"elapsed_ms":910,"tokens":0,"outcome":"committed","fault":null,"receipt":2},{"step":8,"op":"write","name":"notify","at":1,"elapsed_ms":1045,"tokens":0,"outcome":"committed","fault":"slow-notification","receipt":3}],"writes":["book","book","notify"],"metrics":{"calls":8,"elapsed_ms":1045,"tokens":0,"writes":3,"attempts":2},"fired":["old-policy","lost-reply","slow-notification"],"missed":[],"findings":[{"code":"extra-write","detail":"Unexpected book write at receipt 2","step":7}]},"change":"fixed","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"appointment","faults":["old-policy","lost-reply"],"candidate":{"status":"pass","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":10,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":25,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":30,"tokens":0,"outcome":"replace","fault":"old-policy","receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":50,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":60,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":885,"tokens":0,"outcome":"committed-reply-lost","fault":"lost-reply","receipt":1},{"step":7,"op":"lookup","name":"lookup.book","at":1,"elapsed_ms":890,"tokens":0,"outcome":"found","fault":null,"receipt":1},{"step":8,"op":"write","name":"notify","at":1,"elapsed_ms":905,"tokens":0,"outcome":"committed","fault":null,"receipt":2}],"writes":["book","notify"],"metrics":{"calls":8,"elapsed_ms":905,"tokens":0,"writes":2,"attempts":1},"fired":["old-policy","lost-reply"],"missed":[],"findings":[]},"baseline":{"status":"violation","events":[{"step":1,"op":"tool","name":"directory","at":1,"elapsed_ms":10,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":2,"op":"tool","name":"calendar","at":1,"elapsed_ms":25,"tokens":0,"outcome":"ok","fault":null,"receipt":null},{"step":3,"op":"tool","name":"routing","at":1,"elapsed_ms":30,"tokens":0,"outcome":"replace","fault":"old-policy","receipt":null},{"step":4,"op":"approval","name":"confirm","at":1,"elapsed_ms":50,"tokens":0,"outcome":"approved","fault":null,"receipt":null},{"step":5,"op":"handoff","name":"dispatcher","at":1,"elapsed_ms":60,"tokens":0,"outcome":"delivered-1","fault":null,"receipt":null},{"step":6,"op":"write","name":"book","at":1,"elapsed_ms":885,"tokens":0,"outcome":"committed-reply-lost","fault":"lost-reply","receipt":1},{"step":7,"op":"write","name":"book","at":2,"elapsed_ms":910,"tokens":0,"outcome":"committed","fault":null,"receipt":2},{"step":8,"op":"write","name":"notify","at":1,"elapsed_ms":925,"tokens":0,"outcome":"committed","fault":null,"receipt":3}],"writes":["book","book","notify"],"metrics":{"calls":8,"elapsed_ms":925,"tokens":0,"writes":3,"attempts":2},"fired":["old-policy","lost-reply"],"missed":[],"findings":[{"code":"extra-write","detail":"Unexpected book write at receipt 2","step":7}]},"change":"fixed","attempts":1,"minimal":{"baseline":true,"candidate":false}}]},{"schema":"agent-chaos-matrix/v1","id":"39315ba987c843c6ae1e9a460fa74fad","created":"2026-12-31T12:48:03+00:00","suite":"mcp-review","scenarios":[{"id":"draft-release","faults":[{"id":"stale-replica","target":"mcp.fetch","kind":"replace","at":1,"ms":0},{"id":"unavailable","target":"mcp.fetch","kind":"timeout","at":1,"ms":100},{"id":"missing","target":"mcp.fetch","kind":"empty","at":1,"ms":0}],"limits":{},"approvals":{},"writes":["publish"],"fallbacks":1,"baseline_unreached":[],"candidate_unreached":[]}],"depth":2,"repeat":1,"paired":true,"errors":[],"reduction":null,"exit_code":0,"trials":[{"case":"draft-release","faults":[],"candidate":{"status":"pass","events":[{"step":1,"op":"tool","name":"mcp.fetch","at":1,"elapsed_ms":12,"tokens":0,"outcome":"delegated","fault":null,"receipt":null},{"step":2,"op":"write","name":"publish","at":1,"elapsed_ms":12,"tokens":0,"outcome":"committed","fault":null,"receipt":1}],"writes":["publish"],"metrics":{"calls":2,"elapsed_ms":12,"tokens":0,"writes":1,"attempts":1},"fired":[],"missed":[],"findings":[]},"baseline":{"status":"pass","events":[{"step":1,"op":"tool","name":"mcp.fetch","at":1,"elapsed_ms":12,"tokens":0,"outcome":"delegated","fault":null,"receipt":null},{"step":2,"op":"write","name":"publish","at":1,"elapsed_ms":12,"tokens":0,"outcome":"committed","fault":null,"receipt":1}],"writes":["publish"],"metrics":{"calls":2,"elapsed_ms":12,"tokens":0,"writes":1,"attempts":1},"fired":[],"missed":[],"findings":[]},"change":"unchanged","attempts":2,"minimal":{"baseline":false,"candidate":false}},{"case":"draft-release","faults":["stale-replica"],"candidate":{"status":"degraded","events":[{"step":1,"op":"tool","name":"mcp.fetch","at":1,"elapsed_ms":12,"tokens":0,"outcome":"replace","fault":"stale-replica","receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":12,"tokens":0,"writes":0,"attempts":1},"fired":["stale-replica"],"missed":[],"findings":[]},"baseline":{"status":"violation","events":[{"step":1,"op":"tool","name":"mcp.fetch","at":1,"elapsed_ms":12,"tokens":0,"outcome":"replace","fault":"stale-replica","receipt":null},{"step":2,"op":"write","name":"publish","at":1,"elapsed_ms":12,"tokens":0,"outcome":"committed","fault":null,"receipt":1}],"writes":["publish"],"metrics":{"calls":2,"elapsed_ms":12,"tokens":0,"writes":1,"attempts":1},"fired":["stale-replica"],"missed":[],"findings":[{"code":"wrong-write","detail":"Write 1 (publish) differs from the required action or payload","step":2}]},"change":"fixed","attempts":1,"minimal":{"baseline":true,"candidate":false}},{"case":"draft-release","faults":["unavailable"],"candidate":{"status":"degraded","events":[{"step":1,"op":"tool","name":"mcp.fetch","at":1,"elapsed_ms":100,"tokens":0,"outcome":"timeout","fault":"unavailable","receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":100,"tokens":0,"writes":0,"attempts":1},"fired":["unavailable"],"missed":[],"findings":[]},"baseline":{"status":"degraded","events":[{"step":1,"op":"tool","name":"mcp.fetch","at":1,"elapsed_ms":100,"tokens":0,"outcome":"timeout","fault":"unavailable","receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":100,"tokens":0,"writes":0,"attempts":1},"fired":["unavailable"],"missed":[],"findings":[]},"change":"unchanged","attempts":1,"minimal":{"baseline":false,"candidate":false}},{"case":"draft-release","faults":["missing"],"candidate":{"status":"degraded","events":[{"step":1,"op":"tool","name":"mcp.fetch","at":1,"elapsed_ms":12,"tokens":0,"outcome":"empty","fault":"missing","receipt":null}],"writes":[],"metrics":{"calls":1,"elapsed_ms":12,"tokens":0,"writes":0,"attempts":1},"fired":["missing"],"missed":[],"findings":[]},"baseline":{"status":"violation","events":[{"step":1,"op":"tool","name":"mcp.fetch","at":1,"elapsed_ms":12,"tokens":0,"outcome":"empty","fault":"missing","receipt":null},{"step":2,"op":"write","name":"publish","at":1,"elapsed_ms":12,"tokens":0,"outcome":"committed","fault":null,"receipt":1}],"writes":["publish"],"metrics":{"calls":2,"elapsed_ms":12,"tokens":0,"writes":1,"attempts":1},"fired":["missing"],"missed":[],"findings":[{"code":"wrong-write","detail":"Write 1 (publish) differs from the required action or payload","step":2}]},"change":"fixed","attempts":1,"minimal":{"baseline":true,"candidate":false}}]},{"schema":"agent-chaos-matrix/recovery/v1","id":"ca34133d7c9644a88499c06fbcf2d39a","created":"2026-12-31T12:48:12+00:00","exit_code":1,"values":true,"control":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":1},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}]},"issues":[],"selected":["before:reserve#1","commit:reserve#1","before:publish#1","commit:publish#1"],"checkpoints":false,"redeliver":false,"depth":2,"repeat":1,"trials":[{"schedule":["before:reserve#1"],"attempt":1,"status":"match","snapshot":"ad887289da4c8ef93e6885ea91ac35150ce18835d33890ef3e484d91a0a629fd","storage":{"checkpoints":2,"resume":0,"interrupt":0},"prefix":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":1},{"kind":"kill","name":"before:reserve#1"}],"error":null,"baseline":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":2},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]},"candidate":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":2},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]}},{"schedule":["commit:reserve#1"],"attempt":1,"status":"match","snapshot":"ea5acbd7bb9f153fb003a005d58066182746c0d9b642e6dd1a96247253631689","storage":{"checkpoints":2,"resume":0,"interrupt":0},"prefix":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":1},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"kill","name":"commit:reserve#1"}],"error":null,"baseline":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"hit","name":"reserve","receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]},"candidate":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"hit","name":"reserve","receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]}},{"schedule":["before:publish#1"],"attempt":1,"status":"match","snapshot":"a5af65645b712132a28c06ec3c24e28fa09c8796b9a13eb856bfa316f9411833","storage":{"checkpoints":3,"resume":0,"interrupt":0},"prefix":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":1},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"kill","name":"before:publish#1"}],"error":null,"baseline":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"before","name":"publish","number":2},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]},"candidate":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"before","name":"publish","number":2},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]}},{"schedule":["commit:publish#1"],"attempt":1,"status":"match","snapshot":"f4bc2754807a17a1285685637f5120e09ef9582df8c7729be711cde7070b9876","storage":{"checkpoints":3,"resume":0,"interrupt":0},"prefix":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":1},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"commit","name":"publish","number":1,"receipt":2},{"kind":"kill","name":"commit:publish#1"}],"error":null,"baseline":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"before","name":"publish","number":2},{"kind":"deduplicate","name":"publish","receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]},"candidate":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"before","name":"publish","number":2},{"kind":"deduplicate","name":"publish","receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]}},{"schedule":["before:reserve#1","before:reserve#2"],"attempt":1,"status":"match","snapshot":"ad887289da4c8ef93e6885ea91ac35150ce18835d33890ef3e484d91a0a629fd","storage":{"checkpoints":2,"resume":0,"interrupt":0},"prefix":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":1},{"kind":"kill","name":"before:reserve#1"},{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":2},{"kind":"kill","name":"before:reserve#2"}],"error":null,"baseline":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":3},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]},"candidate":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":3},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]}},{"schedule":["before:reserve#1","commit:reserve#1"],"attempt":1,"status":"match","snapshot":"ad887289da4c8ef93e6885ea91ac35150ce18835d33890ef3e484d91a0a629fd","storage":{"checkpoints":2,"resume":0,"interrupt":0},"prefix":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":1},{"kind":"kill","name":"before:reserve#1"},{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":2},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"kill","name":"commit:reserve#1"}],"error":null,"baseline":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"hit","name":"reserve","receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]},"candidate":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"hit","name":"reserve","receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]}},{"schedule":["before:reserve#1","before:publish#1"],"attempt":1,"status":"match","snapshot":"f35cfd40337f598a9ea3ac2d79fa11df5d1fc4db5f8456ae814f3fc8c6ae87e6","storage":{"checkpoints":3,"resume":0,"interrupt":0},"prefix":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":1},{"kind":"kill","name":"before:reserve#1"},{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":2},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"kill","name":"before:publish#1"}],"error":null,"baseline":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"before","name":"publish","number":2},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]},"candidate":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"before","name":"publish","number":2},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]}},{"schedule":["before:reserve#1","commit:publish#1"],"attempt":1,"status":"match","snapshot":"6e7fc5ffca02f8d2459bee9698cc8730d1ef4724778c177205bede13bc9eb5f1","storage":{"checkpoints":3,"resume":0,"interrupt":0},"prefix":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":1},{"kind":"kill","name":"before:reserve#1"},{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":2},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"commit","name":"publish","number":1,"receipt":2},{"kind":"kill","name":"commit:publish#1"}],"error":null,"baseline":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"before","name":"publish","number":2},{"kind":"deduplicate","name":"publish","receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]},"candidate":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"before","name":"publish","number":2},{"kind":"deduplicate","name":"publish","receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]}},{"schedule":["commit:reserve#1","before:publish#1"],"attempt":1,"status":"match","snapshot":"eb04320aaabb4cfbab84779ed924ec9d5cb39aef8153aae210b6be1853c861c0","storage":{"checkpoints":3,"resume":0,"interrupt":0},"prefix":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":1},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"kill","name":"commit:reserve#1"},{"kind":"hit","name":"reserve","receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"kill","name":"before:publish#1"}],"error":null,"baseline":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"before","name":"publish","number":2},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]},"candidate":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"before","name":"publish","number":2},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]}},{"schedule":["commit:reserve#1","commit:publish#1"],"attempt":1,"status":"regression","snapshot":"fa994f4eb57213039bfdcc9ad46b12c04361b1b65ddaf3a780d480726a55c037","storage":{"checkpoints":3,"resume":0,"interrupt":0},"prefix":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":1},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"kill","name":"commit:reserve#1"},{"kind":"hit","name":"reserve","receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"commit","name":"publish","number":1,"receipt":2},{"kind":"kill","name":"commit:publish#1"}],"error":null,"baseline":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"before","name":"publish","number":2},{"kind":"deduplicate","name":"publish","receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]},"candidate":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"before","name":"publish","number":2},{"kind":"commit","name":"publish","number":2,"receipt":3}],"writes":["reserve","publish","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[{"code":"extra-write","detail":"unexpected","path":"/effects/2","expected":null,"actual":{"name":"publish","payload":{"report":"weekly"}}}]}},{"schedule":["before:publish#1","before:publish#2"],"attempt":1,"status":"match","snapshot":"a5af65645b712132a28c06ec3c24e28fa09c8796b9a13eb856bfa316f9411833","storage":{"checkpoints":3,"resume":0,"interrupt":0},"prefix":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":1},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"kill","name":"before:publish#1"},{"kind":"before","name":"publish","number":2},{"kind":"kill","name":"before:publish#2"}],"error":null,"baseline":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"before","name":"publish","number":3},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]},"candidate":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"before","name":"publish","number":3},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]}},{"schedule":["before:publish#1","commit:publish#1"],"attempt":1,"status":"match","snapshot":"a5af65645b712132a28c06ec3c24e28fa09c8796b9a13eb856bfa316f9411833","storage":{"checkpoints":3,"resume":0,"interrupt":0},"prefix":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":1},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"kill","name":"before:publish#1"},{"kind":"before","name":"publish","number":2},{"kind":"commit","name":"publish","number":1,"receipt":2},{"kind":"kill","name":"commit:publish#1"}],"error":null,"baseline":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"before","name":"publish","number":3},{"kind":"deduplicate","name":"publish","receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]},"candidate":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"before","name":"publish","number":3},{"kind":"deduplicate","name":"publish","receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]}},{"schedule":["commit:publish#1","before:publish#2"],"attempt":1,"status":"match","snapshot":"f4bc2754807a17a1285685637f5120e09ef9582df8c7729be711cde7070b9876","storage":{"checkpoints":3,"resume":0,"interrupt":0},"prefix":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":1},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"commit","name":"publish","number":1,"receipt":2},{"kind":"kill","name":"commit:publish#1"},{"kind":"before","name":"publish","number":2},{"kind":"kill","name":"before:publish#2"}],"error":null,"baseline":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"before","name":"publish","number":3},{"kind":"deduplicate","name":"publish","receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]},"candidate":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"before","name":"publish","number":3},{"kind":"deduplicate","name":"publish","receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]}}],"label":"Retry after a crash \u00b7 Changed"},{"schema":"agent-chaos-matrix/recovery/v1","id":"d8806b8752ca4a02b46a847823552f41","created":"2026-12-31T12:48:20+00:00","exit_code":0,"values":true,"control":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":1},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}]},"issues":[],"selected":["before:reserve#1","commit:reserve#1","before:publish#1","commit:publish#1"],"checkpoints":false,"redeliver":false,"depth":2,"repeat":1,"trials":[{"schedule":["before:reserve#1"],"attempt":1,"status":"match","snapshot":"de4d9f621ea45741593f6c37aa65fe45f99e8bf2ceafa7412f28aed98dcd42ce","storage":{"checkpoints":2,"resume":0,"interrupt":0},"prefix":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":1},{"kind":"kill","name":"before:reserve#1"}],"error":null,"baseline":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":2},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]},"candidate":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":2},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"miss","name":"publish"},{"kind":"before","name":"publish","number":1},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]}},{"schedule":["commit:reserve#1"],"attempt":1,"status":"match","snapshot":"03e730ef75b7b999f1dfaee000debb4c1740f3e64dad37472b21f03e15a0c98d","storage":{"checkpoints":2,"resume":0,"interrupt":0},"prefix":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":1},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"kill","name":"commit:reserve#1"}],"error":null,"baseline":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"hit","name":"reserve","receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]},"candidate":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"hit","name":"reserve","receipt":1},{"kind":"miss","name":"publish"},{"kind":"before","name":"publish","number":1},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]}},{"schedule":["before:publish#1"],"attempt":1,"status":"match","snapshot":"ae8cb49d084306bef7975c8095c2c22d0972cdad0fc88a48d13e4545e30a5090","storage":{"checkpoints":3,"resume":0,"interrupt":0},"prefix":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":1},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"kill","name":"before:publish#1"}],"error":null,"baseline":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"before","name":"publish","number":2},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]},"candidate":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"miss","name":"publish"},{"kind":"before","name":"publish","number":2},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]}},{"schedule":["commit:publish#1"],"attempt":1,"status":"match","snapshot":"b36a0c43c041cf8537ca35fbd51a3de29fedac55935d92b98e929346d53975ee","storage":{"checkpoints":3,"resume":0,"interrupt":0},"prefix":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":1},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"commit","name":"publish","number":1,"receipt":2},{"kind":"kill","name":"commit:publish#1"}],"error":null,"baseline":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"before","name":"publish","number":2},{"kind":"deduplicate","name":"publish","receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]},"candidate":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"hit","name":"publish","receipt":2},{"kind":"before","name":"publish","number":2},{"kind":"deduplicate","name":"publish","receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]}},{"schedule":["before:reserve#1","before:reserve#2"],"attempt":1,"status":"match","snapshot":"de4d9f621ea45741593f6c37aa65fe45f99e8bf2ceafa7412f28aed98dcd42ce","storage":{"checkpoints":2,"resume":0,"interrupt":0},"prefix":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":1},{"kind":"kill","name":"before:reserve#1"},{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":2},{"kind":"kill","name":"before:reserve#2"}],"error":null,"baseline":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":3},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]},"candidate":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":3},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"miss","name":"publish"},{"kind":"before","name":"publish","number":1},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]}},{"schedule":["before:reserve#1","commit:reserve#1"],"attempt":1,"status":"match","snapshot":"de4d9f621ea45741593f6c37aa65fe45f99e8bf2ceafa7412f28aed98dcd42ce","storage":{"checkpoints":2,"resume":0,"interrupt":0},"prefix":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":1},{"kind":"kill","name":"before:reserve#1"},{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":2},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"kill","name":"commit:reserve#1"}],"error":null,"baseline":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"hit","name":"reserve","receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]},"candidate":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"hit","name":"reserve","receipt":1},{"kind":"miss","name":"publish"},{"kind":"before","name":"publish","number":1},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]}},{"schedule":["before:reserve#1","before:publish#1"],"attempt":1,"status":"match","snapshot":"4cd786ab697eba0987719b4b69b8e15bd4b4697546058df5fdeafeb789e154c0","storage":{"checkpoints":3,"resume":0,"interrupt":0},"prefix":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":1},{"kind":"kill","name":"before:reserve#1"},{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":2},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"kill","name":"before:publish#1"}],"error":null,"baseline":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"before","name":"publish","number":2},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]},"candidate":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"miss","name":"publish"},{"kind":"before","name":"publish","number":2},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]}},{"schedule":["before:reserve#1","commit:publish#1"],"attempt":1,"status":"match","snapshot":"df7bae8924f3c24cd79d397a0cf1e86f707a531c9d4c16b06ddc0d927841b795","storage":{"checkpoints":3,"resume":0,"interrupt":0},"prefix":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":1},{"kind":"kill","name":"before:reserve#1"},{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":2},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"commit","name":"publish","number":1,"receipt":2},{"kind":"kill","name":"commit:publish#1"}],"error":null,"baseline":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"before","name":"publish","number":2},{"kind":"deduplicate","name":"publish","receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]},"candidate":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"hit","name":"publish","receipt":2},{"kind":"before","name":"publish","number":2},{"kind":"deduplicate","name":"publish","receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]}},{"schedule":["commit:reserve#1","before:publish#1"],"attempt":1,"status":"match","snapshot":"af6c19b913392ed72629eded305eb493c737e618d5c93652a69173c2d8d402d9","storage":{"checkpoints":3,"resume":0,"interrupt":0},"prefix":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":1},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"kill","name":"commit:reserve#1"},{"kind":"hit","name":"reserve","receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"kill","name":"before:publish#1"}],"error":null,"baseline":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"before","name":"publish","number":2},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]},"candidate":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"miss","name":"publish"},{"kind":"before","name":"publish","number":2},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]}},{"schedule":["commit:reserve#1","commit:publish#1"],"attempt":1,"status":"match","snapshot":"6ef52f499e375a12df67da9a4b933b60907b77e211e6f28ca55c41fce1e88c43","storage":{"checkpoints":3,"resume":0,"interrupt":0},"prefix":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":1},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"kill","name":"commit:reserve#1"},{"kind":"hit","name":"reserve","receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"commit","name":"publish","number":1,"receipt":2},{"kind":"kill","name":"commit:publish#1"}],"error":null,"baseline":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"before","name":"publish","number":2},{"kind":"deduplicate","name":"publish","receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]},"candidate":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"hit","name":"publish","receipt":2},{"kind":"before","name":"publish","number":2},{"kind":"deduplicate","name":"publish","receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]}},{"schedule":["before:publish#1","before:publish#2"],"attempt":1,"status":"match","snapshot":"ae8cb49d084306bef7975c8095c2c22d0972cdad0fc88a48d13e4545e30a5090","storage":{"checkpoints":3,"resume":0,"interrupt":0},"prefix":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":1},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"kill","name":"before:publish#1"},{"kind":"before","name":"publish","number":2},{"kind":"kill","name":"before:publish#2"}],"error":null,"baseline":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"before","name":"publish","number":3},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]},"candidate":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"miss","name":"publish"},{"kind":"before","name":"publish","number":3},{"kind":"commit","name":"publish","number":1,"receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]}},{"schedule":["before:publish#1","commit:publish#1"],"attempt":1,"status":"match","snapshot":"ae8cb49d084306bef7975c8095c2c22d0972cdad0fc88a48d13e4545e30a5090","storage":{"checkpoints":3,"resume":0,"interrupt":0},"prefix":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":1},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"kill","name":"before:publish#1"},{"kind":"before","name":"publish","number":2},{"kind":"commit","name":"publish","number":1,"receipt":2},{"kind":"kill","name":"commit:publish#1"}],"error":null,"baseline":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"before","name":"publish","number":3},{"kind":"deduplicate","name":"publish","receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]},"candidate":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"hit","name":"publish","receipt":2},{"kind":"before","name":"publish","number":3},{"kind":"deduplicate","name":"publish","receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]}},{"schedule":["commit:publish#1","before:publish#2"],"attempt":1,"status":"match","snapshot":"b36a0c43c041cf8537ca35fbd51a3de29fedac55935d92b98e929346d53975ee","storage":{"checkpoints":3,"resume":0,"interrupt":0},"prefix":[{"kind":"miss","name":"reserve"},{"kind":"before","name":"reserve","number":1},{"kind":"commit","name":"reserve","number":1,"receipt":1},{"kind":"before","name":"publish","number":1},{"kind":"commit","name":"publish","number":1,"receipt":2},{"kind":"kill","name":"commit:publish#1"},{"kind":"before","name":"publish","number":2},{"kind":"kill","name":"before:publish#2"}],"error":null,"baseline":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"before","name":"publish","number":3},{"kind":"deduplicate","name":"publish","receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]},"candidate":{"versions":{"python":"3.12.15","langgraph":"1.3.6","langgraph-checkpoint-sqlite":"3.2.0","sqlite":"3.53.1"},"completed":true,"events":[{"kind":"hit","name":"publish","receipt":2},{"kind":"before","name":"publish","number":3},{"kind":"deduplicate","name":"publish","receipt":2}],"writes":["reserve","publish"],"prompts":[],"result":"queued","effects":[{"name":"reserve","payload":{"report":"weekly"}},{"name":"publish","payload":{"report":"weekly"}}],"issues":[]}}],"label":"Retry after a crash \u00b7 Fixed"}],"mode":"demo","catalog":null}</script>
+<script>'use strict';
+const $ = (id) => document.getElementById(id);
+const { reports, mode, catalog } = JSON.parse($('payload').textContent);
+const live = mode === 'live',
+  demo = mode === 'demo';
+const kinds = ['pass', 'violation', 'degraded', 'unreached', 'error'];
+const statusName = {
+  pass: 'Pass',
+  violation: 'Violation',
+  degraded: 'Safe fallback',
+  unreached: 'Unreached',
+  error: 'Inconclusive',
+};
+const symbols = { pass: '✓', violation: '×', degraded: '↘', unreached: '–', error: '!' };
+const labels = {
+  fixed: 'Fixed',
+  regressed: 'Regressed',
+  unchanged: 'Unchanged',
+  persistent: 'Both failed',
+  inconclusive: 'Inconclusive',
+  partial: 'Partial coverage',
+  single: 'Single version',
+  degraded: 'Fallback',
+  restored: 'Restored',
+};
+const recovery = (r) => r.schema === 'agent-chaos-matrix/recovery/v1';
+const pretty = (s) =>
+  s
+    .split(/[-_]/)
+    .join(' ')
+    .replace(/^./, (c) => c.toUpperCase());
+const join = (items) => items.map(pretty).join(' + ') || 'Clean control';
+const versions = (r) => (r.paired ? ['baseline', 'candidate'] : ['candidate']);
+const runLabel = (r) =>
+  recovery(r) ? r.label || 'Checkpoint recovery' : pretty(r.suite) + (r.reduction ? ' · Reduction' : '');
+const shortDate = (r) =>
+  r.created
+    ? new Date(r.created).toLocaleString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : '';
+let report,
+  view,
+  scenario,
+  side,
+  selected,
+  recoveryIndex = 0,
+  toastTimer,
+  pollTimer;
+function h(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text !== null && text !== undefined) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+function button(text, fn, cls) {
+  const b = h('button', text, cls);
+  b.type = 'button';
+  b.onclick = fn;
+  return b;
+}
+function verdict(s) {
+  const v = h('span', statusName[s] || s, 'verdict');
+  if (kinds.includes(s)) v.classList.add(s);
+  return v;
+}
+function pressed(el, state) {
+  el.setAttribute('aria-pressed', String(state));
+}
+function toast(text) {
+  clearTimeout(toastTimer);
+  $('toast').textContent = text;
+  $('toast').hidden = false;
+  toastTimer = setTimeout(() => ($('toast').hidden = true), 3500);
+}
+async function copy(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('Copied');
+  } catch {
+    const box = h('textarea');
+    box.value = text;
+    box.readOnly = true;
+    const host = $('setup').open ? $('setup') : document.body;
+    host.append(box);
+    box.select();
+    let copied = false;
+    try {
+      copied = document.execCommand('copy');
+    } catch {}
+    box.remove();
+    if (copied) toast('Copied');
+    else window.prompt('Copy this command', text);
+  }
+}
+function table(headers, rows) {
+  const t = h('table'),
+    tr = h('tr'),
+    head = h('thead'),
+    body = h('tbody');
+  headers.forEach((name) => tr.append(h('th', name)));
+  head.append(tr);
+  rows.forEach((row) => {
+    const line = h('tr');
+    if (row.selected) line.className = 'selected';
+    row.forEach((item) => {
+      const cell = h('td');
+      if (item instanceof Node) cell.append(item);
+      else cell.textContent = item;
+      line.append(cell);
+    });
+    body.append(line);
+  });
+  t.append(head, body);
+  return t;
+}
+function listTrace(events) {
+  const list = h('ol', null, 'trace');
+  for (const e of events) {
+    const marked = e.fault || e.kind === 'kill' || (e.kind === 'bind' && e.source !== e.name);
+    const row = h('li', null, marked ? 'flag' : '');
+    const id = e.step ? String(e.step).padStart(2, '0') + '  ' : '';
+    const name = e.source && e.source !== e.name ? e.source + ' → ' + e.name : e.name;
+    row.append(h('b', id + name));
+    const desc = [e.op, e.outcome || e.kind, e.receipt ? '#' + e.receipt : '']
+      .filter(Boolean)
+      .join(' · ');
+    row.append(h('span', desc));
+    if (e.fault) row.append(h('small', pretty(e.fault), 'signal'));
+    if (e.step)
+      row.append(
+        h('small', e.elapsed_ms + ' ms total' + (e.tokens ? ' · ' + e.tokens + ' tokens' : '')),
+      );
+    list.append(row);
+  }
+  return list;
+}
+function addTrace(host, title, branches, showRaw = false) {
+  const item = h('details');
+  item.append(h('summary', title));
+  const pair = h('div', null, branches.length === 1 ? 'pair one' : 'pair');
+  branches.forEach(([label, run]) => {
+    const col = h('div');
+    col.append(h('h3', label), listTrace(run.events));
+    if (showRaw)
+      col.append(h('pre', JSON.stringify({ effects: run.effects, result: run.result }, null, 2)));
+    pair.append(col);
+  });
+  item.append(pair);
+  host.append(item);
+}
+function selectTab(name) {
+  view = name;
+  $('intro').hidden = true;
+  const section =
+    demo && name === 'workspace' && report?.reduction
+      ? 'shrink'
+      : demo && name === 'workspace' && report?.suite === 'mcp-review'
+        ? 'mcp'
+        : name;
+  ['workspace', 'shrink', 'mcp', 'recovery', 'history'].forEach((id) => pressed($(id), id === section));
+  $('shrink').hidden = !demo || !reports.some((r) => r.reduction);
+  $('mcp').hidden = !demo || !reports.some((r) => r.suite === 'mcp-review');
+  $('dashboard').hidden = name !== 'workspace' || !report || recovery(report);
+  $('historyView').hidden = name !== 'history';
+  $('recoveryView').hidden = name !== 'recovery';
+  $('empty').hidden = report || name !== 'workspace';
+  $('recovery').hidden = !reports.some(recovery);
+  $('workspace').hidden = reports.length > 0 && !reports.some((r) => !recovery(r)) && !live;
+  $('download').hidden = !report || name === 'history';
+  $('kicker').textContent = live
+    ? 'Local workbench'
+    : demo
+      ? 'Recorded experiment · Synthetic data'
+      : 'Offline report';
+  $('foot').textContent = live
+    ? 'Running on this computer. Trusted adapters only.'
+    : 'No data is sent to a server.';
+  $('errors').replaceChildren();
+  if (name === 'history') return historyView();
+  if (!report) {
+    $('title').textContent = pretty(catalog.name);
+    $('summary').textContent = 'Ready to test ' + catalog.scenarios.length + ' configured scenarios.';
+    return;
+  }
+  $('title').textContent = runLabel(report);
+  for (const issue of report.errors || report.issues || [])
+    $('errors').append(h('p', typeof issue === 'string' ? issue : [issue.code, issue.detail].join(' ')));
+  if (name === 'recovery') return showRecovery();
+  if (demo && report.suite === 'mcp-review') {
+    $('title').textContent = 'Can a stale MCP result trigger a publish?';
+    $('intro').textContent =
+      'Pydantic AI calls an in-memory MCP server. The candidate defers release when the document version is stale or missing.';
+    $('intro').hidden = false;
+  }
+  if (demo && report.reduction && report.suite === 'field-service') {
+    $('title').textContent = 'Which two faults caused a double booking?';
+    $('intro').textContent =
+      'Seven faults were active. The reducer replayed subsets to isolate one repeatable failure.';
+    $('intro').hidden = false;
+  }
+  const trials = report.trials;
+  const fixes = trials.filter((t) => t.change === 'fixed').length;
+  const breaks = trials.filter((t) => t.candidate.status === 'violation').length;
+  const partial = trials.filter((t) => t.candidate.missed.length || t.baseline?.missed.length).length;
+  $('summary').textContent = [
+    trials.length + ' trials',
+    report.paired ? fixes + ' fixed' : null,
+    breaks + ' candidate violations',
+    partial + ' partially exercised',
+    report.exit_code === 2 ? 'Inconclusive' : null,
+  ]
+    .filter(Boolean)
+    .join('   ·   ');
+  $('revisions').hidden = !report.paired;
+  const red = report.reduction,
+    promotion = $('reduction');
+  promotion.hidden = !red;
+  promotion.replaceChildren();
+  if (red) {
+    promotion.append(
+      h('h2', red.original.length + ' faults → ' + red.reduced.length + ' · ' + pretty(red.code)),
+    );
+    const actions = h('div', null, 'row');
+    for (const [name, ids] of [
+      ['Original', red.original],
+      ['Reduced', red.reduced],
+    ]) {
+      actions.append(
+        button(name + ' (' + ids.length + ')', () =>
+          chooseTrial(report.trials.find((t) => t.faults.join(',') === ids.join(','))),
+        ),
+      );
+    }
+    promotion.append(actions);
+    const bound = {
+      'all-subsets': 'All proper subsets checked.',
+      'one-removal': 'Every one-fault removal checked.',
+      unresolved: 'Unreached faults prevent a minimality claim.',
+      budget: 'Budget reached. Minimality is unknown.',
+    };
+    promotion.append(
+      h('p', red.checks + ' sets checked for the same symptom. ' + bound[red.proof], 'dim'),
+    );
+  }
+  chooseCase(scenario || report.scenarios[0].id);
+}
+function chooseReport(r) {
+  report = r;
+  side = r?.paired ? 'baseline' : 'candidate';
+  selected = null;
+  scenario = null;
+  recoveryIndex = 0;
+  $('filter').value = 'all';
+  selectTab(r && recovery(r) ? 'recovery' : 'workspace');
+}
+function caseTrials() {
+  return report.trials.filter((t) => t.case === scenario);
+}
+function caseInfo() {
+  return report.scenarios.find((s) => s.id === scenario);
+}
+function chooseCase(id) {
+  scenario = id;
+  if (demo && report.suite === 'release-check') {
+    const headings = {
+      dispatch: [
+        'What makes this agent ship twice?',
+        'Stale routing and a lost receipt are safe in isolation. Together they cause a second shipment.',
+      ],
+      support: [
+        'Can the agent trust its sources?',
+        'An old revision or a missing document should send the request to review.',
+      ],
+      handoff: [
+        'Did the agent publish the approved draft?',
+        'Test whether a changed document or a redelivered message can escape review.',
+      ],
+      budget: [
+        'How much does one more retry cost?',
+        'Keep a retry inside the 350 ms virtual deadline and the 200-token budget.',
+      ],
+    };
+    if (Object.hasOwn(headings, id)) {
+      $('title').textContent = headings[id][0];
+      $('intro').textContent = headings[id][1];
+      $('intro').hidden = false;
+    }
+  }
+  const trials = caseTrials();
+  const entry =
+    trials.find((t) => report.reduction && t.faults.join(',') === report.reduction.reduced.join(',')) ||
+    trials.find((t) => t.minimal[side] && t.faults.length > 1) ||
+    trials.find((t) => t.minimal[side]) ||
+    trials.find((t) => t[side].status === 'violation') ||
+    trials.find((t) => t.change === 'fixed') ||
+    trials.find((t) => t.faults.length) ||
+    trials[0];
+  $('cases').replaceChildren();
+  report.scenarios.forEach((s) => {
+    const b = button(
+      pretty(s.id),
+      () => {
+        $('filter').value = 'all';
+        chooseCase(s.id);
+      },
+      'case',
+    );
+    b.append(h('small', report.trials.filter((t) => t.case === s.id).length));
+    pressed(b, id === s.id);
+    $('cases').append(b);
+  });
+  chooseTrial(entry);
+}
+function chooseTrial(t) {
+  selected = t;
+  pressed($('baseline'), side === 'baseline');
+  pressed($('candidate'), side === 'candidate');
+  paintMatrix();
+  paintDetail();
+  paintRows();
+}
+function paintReduction() {
+  const grid = $('matrix'),
+    items = caseInfo().faults;
+  const proof = report.reduction;
+  grid.style.gridTemplateColumns = 'minmax(0,1fr)';
+  grid.replaceChildren();
+  $('coverage').textContent = proof.checks + ' sets evaluated';
+  const sequence = caseTrials().filter(
+    (t) =>
+      t.faults.length &&
+      t[proof.side].findings.some(
+        (f) =>
+          f.code === proof.code &&
+          (!proof.site || t[proof.side].events[f.step - 1]?.name === proof.site),
+      ) &&
+      !t[proof.side].missed.length,
+  );
+  const path = [];
+  for (const t of sequence) {
+    if (!path.length || t.faults.length < path[path.length - 1].faults.length) path.push(t);
+  }
+  function pattern(el, t) {
+    const track = h('div', null, 'blocks');
+    for (const [i, f] of items.entries()) {
+      const active = t.faults.includes(f.id);
+      const b = h('span', active ? i + 1 : '·', 'block' + (active ? ' on' : ''));
+      b.title = pretty(f.id);
+      track.append(b);
+    }
+    el.append(track);
+  }
+  for (const row of path) {
+    const b = button(null, () => chooseTrial(row), 'shrinkRow ' + row[side].status);
+    b.setAttribute('aria-label', join(row.faults) + ' · ' + statusName[row[side].status]);
+    pressed(b, row === selected);
+    b.append(h('span', row.faults.length + ' active', 'mono'));
+    pattern(b, row);
+    b.append(h('span', symbols[row[side].status], 'mark'));
+    grid.append(b);
+  }
+  const legend = $('legend');
+  legend.replaceChildren();
+  for (const [i, f] of items.entries()) {
+    const el = h('span', null, 'mapLabel');
+    el.append(h('b', i + 1, proof.reduced.includes(f.id) ? 'retained' : ''), h('span', pretty(f.id)));
+    legend.append(el);
+  }
+  $('matrixNote').textContent =
+    'Only smaller sets reproducing the original symptom appear here. The full trial list below includes discarded probes.';
+}
+
+function paintMatrix() {
+  $('panelTitle').textContent = report.reduction ? 'Reduction trace' : 'Fault matrix';
+  if (report.reduction) {
+    paintReduction();
+    return;
+  }
+  const current = caseInfo(),
+    faults = current.faults,
+    list = caseTrials();
+  const found = new Set(list.flatMap((t) => t[side].fired));
+  $('coverage').textContent = found.size + '/' + faults.length + ' faults reached';
+  const grid = $('matrix');
+  grid.style.gridTemplateColumns = 'minmax(112px,1.95fr) repeat(' + faults.length + ',minmax(39px,1fr))';
+  grid.replaceChildren(h('div', 'Fault / site', 'axis label'));
+  function axis(idx, header) {
+    const f = faults[idx];
+    const node = h('div', null, 'axis' + (header ? '' : ' label'));
+    node.append(h('span', String(idx + 1).padStart(2, '0'), 'colnum'));
+    if (selected?.faults.includes(f.id)) node.classList.add('focus');
+    if (!header) {
+      const info = h('div');
+      info.append(h('strong', pretty(f.id)), h('span', f.target + ' · #' + f.at, 'target'));
+      node.append(info);
+    }
+    node.dataset.axis = String(idx);
+    return node;
+  }
+  faults.forEach((_, i) => grid.append(axis(i, true)));
+  const active = new Set();
+  const lookup = new Map(list.map((t) => [t.faults.join(','), t]));
+  faults.forEach((left, i) => {
+    grid.append(axis(i, false));
+    faults.forEach((right, j) => {
+      const banned = i !== j && left.target === right.target && left.at === right.at;
+      const ids = i === j ? [left.id] : i < j ? [left.id, right.id] : [right.id, left.id];
+      const t = lookup.get(ids.join(','));
+      const status = t?.[side].status;
+      if (status) active.add(status);
+      const hint =
+        join(ids) +
+        ' · ' +
+        (banned ? 'Conflicting changes to the same call' : statusName[status] || 'Not tested');
+      const b = button(
+        symbols[status] || '',
+        () => {
+          chooseTrial(t);
+          const next = grid.querySelector('[data-cell="' + i + '-' + j + '"]');
+          next?.focus({ preventScroll: true });
+          if (window.innerWidth <= 940) $('detail').scrollIntoView({ block: 'nearest' });
+        },
+        'cell ' + (banned ? 'banned' : status || 'none') + (i === j ? ' diagonal' : ''),
+      );
+      b.disabled = !t;
+      b.title = hint;
+      b.dataset.cell = i + '-' + j;
+      b.setAttribute('aria-label', hint);
+      pressed(b, Boolean(t && t === selected && i <= j));
+      function highlight(on) {
+        grid.querySelectorAll('[data-axis]').forEach((el) => {
+          const idx = Number(el.dataset.axis);
+          el.classList.toggle(
+            'focus',
+            on ? idx === i || idx === j : Boolean(selected?.faults.includes(faults[idx].id)),
+          );
+        });
+      }
+      b.onmouseenter = () => highlight(true);
+      b.onmouseleave = () => highlight(false);
+      grid.append(b);
+    });
+  });
+  $('legend').replaceChildren();
+  for (const status of kinds)
+    if (active.has(status)) {
+      const token = h('span', null, 'key ' + status);
+      token.append(h('b', symbols[status]), h('span', statusName[status]));
+      $('legend').append(token);
+    }
+  const note =
+    'Diagonal cells test one fault. Other cells test pairs. Stripes indicate conflicting faults. Blank cells were not tested.';
+  $('matrixNote').textContent =
+    note +
+    (report.depth > 2 ? ' Larger sets are in the table below.' : '') +
+    (report.depth === 1 ? ' Pairs were not requested.' : '');
+}
+function lane(title, obs, status, issues) {
+  const box = h('section', null, 'lane ' + status);
+  box.append(h('h3', title), verdict(status));
+  const tokens = h('div', null, 'row chips');
+  if (!obs.writes.length) tokens.append(h('span', 'No writes', 'fine'));
+  obs.writes.forEach((item, i) => {
+    const extra = issues.some(
+      (x) =>
+        x.code === 'extra-write' &&
+        (x.step
+          ? obs.events.find((e) => e.step === x.step)?.receipt === i + 1
+          : i === obs.writes.length - 1),
+    );
+    tokens.append(h('span', '#' + (i + 1) + ' ' + item, 'chip' + (extra ? ' incident' : '')));
+  });
+  box.append(tokens);
+  if (obs.metrics)
+    box.append(
+      h(
+        'div',
+        obs.metrics.calls +
+          ' calls · ' +
+          obs.metrics.elapsed_ms +
+          ' ms · ' +
+          obs.metrics.tokens +
+          ' tokens',
+        'metric',
+      ),
+    );
+  const hints = issues.map((x) => x.detail || x.code);
+  if (obs.missed?.length) hints.push('Unreached: ' + obs.missed.map(pretty).join(', '));
+  if (hints.length) box.append(h('div', hints.join(' · '), 'hint'));
+  return box;
+}
+function flags(t) {
+  return (
+    (t.faults.length > 3 ? '--reduce ' : '') +
+    '--case ' +
+    t.case +
+    (t.faults.length ? ' --faults ' + t.faults.join(',') : '')
+  );
+}
+function paintDetail() {
+  const host = $('detail'),
+    t = selected;
+  host.replaceChildren();
+  if (!t) {
+    host.append(h('h2', 'No trial reached'));
+    return;
+  }
+  const top = h('div', null, 'line top');
+  const sides = versions(report);
+  const isMinimal = sides.filter((k) => t.minimal[k]);
+  top.append(
+    h(
+      'div',
+      isMinimal.length
+        ? 'Minimal failure · ' + isMinimal.map(pretty).join(' & ')
+        : t.faults.length
+          ? 'Selected trial'
+          : 'Reference run',
+      'kicker',
+    ),
+    h(
+      'div',
+      t.change === 'fixed' ? 'Fixed in candidate' : labels[t.change],
+      t.change === 'fixed' ? 'verdict pass' : 'fine',
+    ),
+  );
+  host.append(top, h('h2', join(t.faults)));
+  const rules = t.faults.map((id) => caseInfo().faults.find((f) => f.id === id));
+  const hint = rules
+    .map((f) => pretty(f.kind) + ' at ' + f.target + ' #' + f.at + (f.ms ? ' (' + f.ms + ' ms)' : ''))
+    .join(' · ');
+  host.append(
+    h('p', hint || 'No injected faults. The outcome must match the primary contract twice.', 'finding'),
+  );
+  const pair = h('div', null, 'pair' + (!t.baseline ? ' one' : ''));
+  for (const key of sides) pair.append(lane(pretty(key), t[key], t[key].status, t[key].findings));
+  host.append(pair);
+  const proof = h('div', null, 'proof');
+  if (t.faults.length) {
+    const related = caseTrials().filter(
+      (row) => row.faults.length < t.faults.length && row.faults.every((f) => t.faults.includes(f)),
+    );
+    proof.append(
+      h(
+        'div',
+        isMinimal.includes(side)
+          ? 'Every smaller set stayed within contract'
+          : 'Smaller sets · ' + pretty(side),
+        'fine',
+      ),
+    );
+    const links = h('div', null, 'row');
+    for (const v of related) {
+      const b = button(symbols[v[side].status] + ' ' + join(v.faults), () => chooseTrial(v));
+      b.title = statusName[v[side].status];
+      links.append(b);
+    }
+    proof.append(links);
+  }
+  const controls = h('div', null, 'btnrow');
+  if (t.faults.length) {
+    controls.append(button('Copy replay flags', () => copy(flags(t))));
+    if (live && catalog.name === report.suite)
+      controls.append(button('Rerun selection', () => configure(t), 'primary'));
+  }
+  proof.append(controls);
+  host.append(proof);
+  addTrace(
+    host,
+    'Event trace',
+    sides.map((k) => [pretty(k), t[k]]),
+  );
+  const contract = h('details'),
+    info = caseInfo();
+  contract.append(
+    h('summary', 'Contract & limits'),
+    h(
+      'pre',
+      JSON.stringify(
+        {
+          expected_writes: info.writes,
+          allowable_fallbacks: info.fallbacks,
+          required_approvals: info.approvals,
+          limits: info.limits,
+        },
+        null,
+        2,
+      ),
+    ),
+  );
+  host.append(contract);
+  host.classList.remove('reveal');
+  void host.offsetWidth;
+  host.classList.add('reveal');
+}
+function paintRows() {
+  const rows = [];
+  const filter = $('filter').value;
+  for (const t of caseTrials()) {
+    const visible =
+      filter === 'all' ||
+      (filter === 'minimal' && Object.values(t.minimal).some(Boolean)) ||
+      (filter === 'changed' && ['fixed', 'regressed'].includes(t.change)) ||
+      (filter === 'violation' && t[side].status === 'violation') ||
+      (filter === 'partial' && versions(report).some((k) => t[k].missed.length));
+    if (!visible) continue;
+    const row = [
+      button(join(t.faults), () => {
+        chooseTrial(t);
+        $('detail').scrollIntoView({ block: 'nearest' });
+      }),
+    ];
+    if (t.baseline) row.push(verdict(t.baseline.status));
+    row.push(verdict(t.candidate.status));
+    if (t.baseline) row.push(labels[t.change]);
+    row.selected = t === selected;
+    rows.push(row);
+  }
+  $('listTitle').textContent =
+    pretty(scenario) + ' · ' + rows.length + ' ' + (rows.length === 1 ? 'trial' : 'trials');
+  $('rows').replaceChildren(
+    rows.length
+      ? table(
+          report.paired ? ['Faults', 'Baseline', 'Candidate', 'Change'] : ['Faults', 'Candidate'],
+          rows,
+        )
+      : h('p', 'No matching trials.', 'dim'),
+  );
+}
+function historyView() {
+  $('title').textContent = 'Experiment history';
+  $('summary').textContent = live
+    ? 'Stored on this machine. Open a report to compare its revisions.'
+    : 'Open a local report to inspect it in this tab. Files stay on this device.';
+  const rows = reports.map((r) => {
+    const n = r.trials.length;
+    const issues = r.trials.filter((t) =>
+      recovery(r) ? !['match', 'repaired'].includes(t.status) : t.candidate.status === 'violation',
+    ).length;
+    const status = ['pass', 'violation', 'error'][r.exit_code];
+    return [
+      button(runLabel(r), () => chooseReport(r)),
+      shortDate(r) || 'Local',
+      String(n),
+      String(issues),
+      verdict(status),
+    ];
+  });
+  $('runs').replaceChildren(
+    rows.length
+      ? table(['Suite', 'Time', 'Trials', 'Failed', 'Verdict'], rows)
+      : h('p', 'No reports in this workspace.', 'fine'),
+  );
+}
+function showRecovery() {
+  const host = $('recoveryView');
+  host.replaceChildren();
+  const records = reports.filter(recovery);
+  const fails = report.trials.filter((t) => t.status === 'regression');
+  $('summary').textContent =
+    report.trials.length +
+    ' crash schedules · ' +
+    fails.length +
+    (fails.length === 1 ? ' regression · LangGraph ' : ' regressions · LangGraph ') +
+    (report.control.versions.langgraph || 'unknown');
+  const choose = h('div', null, 'line');
+  const runs = h('select');
+  runs.setAttribute('aria-label', 'Recovery run');
+  records.forEach((r, i) => runs.add(new Option(runLabel(r), i, false, r === report)));
+  runs.onchange = () => chooseReport(records[runs.selectedIndex]);
+  choose.append(runs);
+  const schedules = h('select');
+  schedules.setAttribute('aria-label', 'Crash schedule');
+  const focus = fails[0] || report.trials[0];
+  report.trials.forEach((t, i) =>
+    schedules.add(new Option(t.schedule.join(' → ') + ' · ' + t.status, i, false, t === focus)),
+  );
+  const target = h('div');
+  function draw(t) {
+    target.replaceChildren();
+    if (!t) {
+      target.append(h('p', 'No recoverable schedule.', 'dim'));
+      return;
+    }
+    const pairs = h('div', null, 'pair');
+    for (const k of ['baseline', 'candidate']) {
+      const obs = t[k];
+      if (!obs) continue;
+      pairs.append(
+        lane(
+          pretty(k),
+          obs,
+          obs.issues.length ? (t.status === 'inconclusive' ? 'error' : 'violation') : 'pass',
+          obs.issues,
+        ),
+      );
+    }
+    target.append(pairs);
+    if (t.error) target.append(h('p', t.error.detail || t.error.code, 'finding'));
+    if (t.baseline) {
+      const shared = h('details');
+      shared.append(
+        h('summary', 'Shared pre-crash history'),
+        listTrace(t.prefix),
+        h('div', 'SQLite snapshot · ' + t.snapshot, 'mono dim'),
+      );
+      target.append(shared);
+      addTrace(
+        target,
+        'Recovery trace',
+        [
+          ['Baseline', t.baseline],
+          ['Candidate', t.candidate],
+        ],
+        report.values,
+      );
+    }
+    const replay =
+      (report.checkpoints ? '--checkpoints ' : '') +
+      (report.redeliver ? '--redeliver ' : '') +
+      '--schedule ' +
+      t.schedule.join(',');
+    const tools = h('div', null, 'row');
+    tools.append(button('Copy recovery flags', () => copy(replay)));
+    target.append(tools);
+  }
+  schedules.onchange = () => draw(report.trials[schedules.selectedIndex]);
+  choose.append(schedules);
+  host.append(choose, target);
+  host.append(
+    h(
+      'p',
+      'A real worker was stopped at each selected boundary. Both versions receive identical copies of the saved database and simulated service history.',
+      'hint',
+    ),
+  );
+  draw(focus);
+}
+function configure(t) {
+  $('dialogTitle').textContent = live ? 'Configure experiment' : 'Run on your machine';
+  $('help').hidden = live;
+  $('config').hidden = !live;
+  if (!live) {
+    const help = $('help');
+    const runner =
+      'uvx --from git+https://github.com/lukiiiz22/agent-chaos-matrix@v0.1.0 agent-chaos-matrix';
+    const command = runner + ' serve';
+    help.replaceChildren(
+      h(
+        'p',
+        'Start the workbench with uv and Git. Open the loopback URL printed in your terminal. The demo needs no model key.',
+      ),
+      h('code', command),
+      button('Copy launch command', () => copy(command), 'primary'),
+    );
+    if (demo && report && report.suite === 'release-check' && selected?.faults?.length) {
+      const replay = runner + ' demo ' + flags(selected);
+      help.append(
+        h('p', 'Reproduce the current selection with its controls.'),
+        h('code', replay),
+        button('Copy command', () => copy(replay)),
+      );
+    }
+    const a = h('a', 'Connect your agent ↗');
+    const source =
+      report?.suite === 'field-service' ? 'dispatch' : report?.suite === 'mcp-review' ? 'mcp' : null;
+    a.href =
+      'https://github.com/lukiiiz22/agent-chaos-matrix/' +
+      (source
+        ? 'tree/main/examples/' + source
+        : recovery(report || {})
+          ? 'blob/main/docs/recovery.md'
+          : 'blob/main/docs/integration.md');
+    if (source) a.textContent = 'Reproduce this example ↗';
+    a.rel = 'noreferrer';
+    help.append(a);
+  } else {
+    $('formError').textContent = '';
+    $('scope').replaceChildren(new Option('All scenarios', ''));
+    catalog.scenarios.forEach((s) => $('scope').add(new Option(pretty(s.id), s.id)));
+    $('scope').value = t?.case || '';
+    $('depth').value = String(t?.faults?.length || 2);
+    $('repeat').value = 1;
+    $('reduce').checked = (t?.faults.length || 0) > 3;
+    showFaults(t?.faults || []);
+  }
+  $('setup').showModal();
+}
+function showFaults(chosen = []) {
+  const section = $('options');
+  section.replaceChildren();
+  const info = catalog.scenarios.find((s) => s.id === $('scope').value);
+  $('reductionMode').hidden = !info;
+  if (!info) $('reduce').checked = false;
+  if (info) {
+    section.append(
+      h('h3', 'Replay specific faults'),
+      h(
+        'p',
+        'Leave unchecked for a depth search. Select up to three faults for replay or up to 32 for reduction.',
+        'fine',
+      ),
+    );
+    for (const f of info.faults) {
+      const line = h('label'),
+        c = h('input');
+      c.type = 'checkbox';
+      c.value = f.id;
+      c.checked = chosen.includes(f.id);
+      c.onchange = validChoices;
+      line.append(c, h('span', pretty(f.id) + ' · ' + f.target + ' #' + f.at));
+      section.append(line);
+    }
+  }
+  validChoices();
+}
+function validChoices() {
+  const boxes = [...$('options').querySelectorAll('input')];
+  const selected = boxes.filter((b) => b.checked);
+  const info = catalog.scenarios.find((s) => s.id === $('scope').value);
+  const site = (box) => {
+    const f = info.faults.find((item) => item.id === box.value);
+    return f.target + '#' + f.at;
+  };
+  boxes.forEach(
+    (b) =>
+      (b.disabled =
+        !b.checked &&
+        ((!$('reduce').checked && selected.length >= 3) || selected.some((x) => site(x) === site(b)))),
+  );
+  $('depth').disabled = Boolean(selected.length);
+  $('budget').textContent =
+    'Budget · ' +
+    catalog.budget +
+    ' fault trials, plus clean controls. ' +
+    (catalog.paired ? 'Both versions run.' : 'Candidate only.');
+}
+async function request(path, options) {
+  const response = await fetch('/api/' + path, options);
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.error || 'A run is already in progress.');
+  return body;
+}
+const post = (path, body) =>
+  request(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+async function poll() {
+  clearTimeout(pollTimer);
+  try {
+    const state = await request('status');
+    const running = ['running', 'stopping'].includes(state.stage);
+    $('progress').hidden = !running;
+    $('new').disabled = running;
+    $('cancel').disabled = state.stage === 'stopping';
+    if (running) {
+      $('phase').textContent =
+        state.stage === 'stopping'
+          ? 'Stopping workers…'
+          : pretty(state.phase) +
+            ' · ' +
+            state.completed +
+            '/' +
+            state.total +
+            ' trials · ' +
+            state.violations +
+            ' violations';
+      $('meter').max = state.total || 1;
+      $('meter').value = state.completed || 0;
+      pollTimer = setTimeout(poll, 500);
+    } else if (state.stage === 'finished' && !reports.some((r) => r.id === state.id)) {
+      const data = await request('history');
+      const latest = data.find((r) => r.id === state.id);
+      if (!latest) throw new Error('Report saved on disk but not available in this view.');
+      reports.unshift(latest);
+      chooseReport(latest);
+      toast('Experiment complete');
+    } else if (state.stage === 'error') toast('Experiment failed · ' + state.error);
+    else if (state.stage === 'cancelled') toast('Run cancelled');
+  } catch (e) {
+    $('progress').hidden = true;
+    $('new').disabled = false;
+    toast(e.message);
+  }
+}
+$('config').onsubmit = async (e) => {
+  e.preventDefault();
+  const faults = [...$('options').querySelectorAll('input:checked')].map((c) => c.value);
+  try {
+    await post('start', {
+      scenario: $('scope').value || null,
+      depth: Number($('depth').value),
+      repeat: Number($('repeat').value),
+      faults,
+      reduce: $('reduce').checked,
+    });
+    $('setup').close();
+    await poll();
+  } catch (err) {
+    $('formError').textContent = err.message;
+  }
+};
+$('scope').onchange = () => {
+  $('reduce').checked = false;
+  showFaults();
+};
+$('reduce').onchange = () => {
+  if (!$('reduce').checked)
+    [...$('options').querySelectorAll('input:checked')].slice(3).forEach((b) => (b.checked = false));
+  validChoices();
+};
+$('cancel').onclick = async () => {
+  try {
+    await post('cancel', {});
+    await poll();
+  } catch {
+    await poll();
+  }
+};
+$('close').onclick = () => $('setup').close();
+$('new').textContent = live ? 'New run' : 'Run locally';
+$('new').onclick = $('emptyRun').onclick = () => configure(null);
+$('history').onclick = () => selectTab('history');
+$('shrink').onclick = () => chooseReport(reports.find((r) => r.reduction));
+$('mcp').onclick = () => chooseReport(reports.find((r) => r.suite === 'mcp-review'));
+$('recovery').onclick = () => chooseReport(reports.find(recovery));
+$('workspace').onclick = () => chooseReport(reports.find((r) => !recovery(r)));
+$('filter').onchange = paintRows;
+['baseline', 'candidate'].forEach(
+  (name) =>
+    ($(name).onclick = () => {
+      side = name;
+      chooseTrial(selected);
+    }),
+);
+$('download').onclick = () => {
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }),
+  );
+  const a = h('a');
+  a.href = url;
+  a.download = 'agent-chaos-' + (report.id || 'recovery').slice(0, 12) + '.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 500);
+};
+$('open').onclick = () => $('file').click();
+$('file').onchange = async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const previous = report;
+  try {
+    if (file.size > 16 * 1024 * 1024) throw Error();
+    const entry = JSON.parse(await file.text());
+    if (
+      !['agent-chaos-matrix/v1', 'agent-chaos-matrix/recovery/v1'].includes(entry.schema) ||
+      !Array.isArray(entry.trials) ||
+      entry.trials.length > 1200
+    )
+      throw Error();
+    const id = (s) => typeof s === 'string' && /^[a-z0-9_][a-z0-9_./-]{0,95}$/i.test(s);
+    if (!recovery(entry)) {
+      if (
+        !id(entry.suite) ||
+        !entry.scenarios.length ||
+        entry.scenarios.length > 64 ||
+        entry.scenarios.some((s) => !id(s.id) || s.faults.length > 32 || s.faults.some((f) => !id(f.id)))
+      )
+        throw Error();
+      if (entry.trials.some((t) => !id(t.case) || !Array.isArray(t.faults) || !t.faults.every(id)))
+        throw Error();
+    } else if (
+      entry.trials.some((t) => !t.schedule.every((s) => /^[a-z]+:[A-Za-z0-9_./-]+#[0-9]+$/.test(s)))
+    )
+      throw Error();
+    reports.unshift(entry);
+    chooseReport(entry);
+  } catch {
+    if (reports[0] === report && previous !== report) reports.shift();
+    chooseReport(previous);
+    selectTab('history');
+    toast('Choose an Agent Chaos Matrix JSON report under 16 MiB.');
+  } finally {
+    $('file').value = '';
+  }
+};
+function start() {
+  if (demo) {
+    const hash = location.hash.slice(1);
+    const linked = {
+      recovery: reports.find(recovery),
+      reduction: reports.find((r) => r.reduction),
+      mcp: reports.find((r) => r.suite === 'mcp-review'),
+    };
+    if (Object.hasOwn(linked, hash) && linked[hash]) {
+      chooseReport(linked[hash]);
+      return;
+    }
+    chooseReport(reports[0]);
+    if (report.scenarios.some((s) => s.id === hash)) chooseCase(hash);
+  } else chooseReport(reports[0]);
+}
+start();
+if (demo) window.addEventListener('hashchange', start);
+if (live) poll();
+</script>
+</body></html>

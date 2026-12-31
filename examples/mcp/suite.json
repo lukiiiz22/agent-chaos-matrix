@@ -1,0 +1,14 @@
+{
+  "name":"mcp-review",
+  "scenarios":[{
+    "id":"draft-release",
+    "input":{"document":"guide","versions":{"guide":9},"required":9},
+    "expect":{"result":"published","writes":[{"name":"publish","payload":{"revision":9}}]},
+    "fallbacks":[{"result":"review","writes":[]}],
+    "faults":[
+      {"id":"stale-replica","kind":"replace","target":"mcp.fetch","value":{"revision":8}},
+      {"id":"unavailable","kind":"timeout","target":"mcp.fetch","ms":100},
+      {"id":"missing","kind":"empty","target":"mcp.fetch"}
+    ]
+  }]
+}

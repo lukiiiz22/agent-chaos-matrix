@@ -1,0 +1,55 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "agent-chaos-matrix"
+version = "0.1.0"
+description = "Run paired fault-injection experiments for AI agents and inspect the smallest failing scenarios."
+readme = "README.md"
+authors = [{name = "lukiiiz22"}]
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = []
+
+keywords = ["chaos-engineering", "langgraph", "fault-injection", "testing", "durable-execution", "agents"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Developers",
+  "Topic :: Software Development :: Testing",
+  "Programming Language :: Python :: 3 :: Only",
+]
+
+[project.optional-dependencies]
+recovery = [
+  "langgraph>=1.2.16,<2",
+  "langgraph-checkpoint-sqlite>=3.1,<4",
+]
+
+[project.urls]
+Homepage = "https://github.com/lukiiiz22/agent-chaos-matrix"
+Issues = "https://github.com/lukiiiz22/agent-chaos-matrix/issues"
+
+[project.scripts]
+agent-chaos-matrix = "agent_chaos_matrix.cli:main"
+
+[dependency-groups]
+dev = ["langgraph>=1.2.16,<2", "langgraph-checkpoint-sqlite>=3.1,<4", "pytest>=8,<10", "pytest-cov>=6,<8", "ruff>=0.15,<1", "mypy>=1.18,<3"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "RUF", "SIM"]
+ignore = ["E501"]
+
+[tool.mypy]
+strict = true
+files = ["src/agent_chaos_matrix"]
+exclude = ["samples/", "demo_agents/"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = ["integration: starts real workflow workers"]

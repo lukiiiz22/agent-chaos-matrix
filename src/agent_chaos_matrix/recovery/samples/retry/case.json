@@ -1,0 +1,10 @@
+{
+  "input": {"report": "weekly"},
+  "expect": {
+    "result": "queued",
+    "effects": [
+      {"name": "reserve", "payload": {"report": "weekly"}},
+      {"name": "publish", "payload": {"report": "weekly"}}
+    ]
+  }
+}

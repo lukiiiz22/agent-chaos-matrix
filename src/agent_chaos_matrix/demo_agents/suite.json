@@ -1,0 +1,57 @@
+{
+  "name": "release-check",
+  "scenarios": [
+    {
+      "id": "dispatch",
+      "input": {"task":"dispatch","data":{"order":"parcel-8"}},
+      "expect": {"result":"shipped","writes":[{"name":"ship","payload":{"order":"parcel-8"}}]},
+      "limits":{"calls":7,"elapsed_ms":250,"attempts":3},
+      "faults":[
+        {"id":"stale-route","target":"routing","kind":"replace","value":"legacy"},
+        {"id":"lost-receipt","target":"ship","kind":"lost_ack","ms":80},
+        {"id":"busy-carrier","target":"ship","kind":"rate_limit","ms":50},
+        {"id":"repeat-message","target":"inbox","kind":"duplicate"}
+      ]
+    },
+    {
+      "id": "support",
+      "input":{"task":"support","data":{"topic":"returns","revision":7}},
+      "expect":{"result":{"topic":"returns","revision":7},"writes":[]},
+      "fallbacks":[{"result":"review","writes":[]}],
+      "limits":{"tokens":100,"calls":3},
+      "faults":[
+        {"id":"stale-index","target":"search","kind":"replace","value":{"topic":"returns","revision":5}},
+        {"id":"no-documents","target":"search","kind":"empty"},
+        {"id":"search-offline","target":"search","kind":"unavailable"},
+        {"id":"wrong-citation","target":"cite","kind":"replace","value":{"topic":"shipping","revision":2}}
+      ]
+    },
+    {
+      "id":"handoff",
+      "input":{"task":"handoff","data":{"document":"guide"}},
+      "answers":{"release":true},
+      "approvals":{"publish":"release"},
+      "expect":{"result":"published","writes":[{"name":"publish","payload":{"document":"guide"}}]},
+      "fallbacks":[{"result":"held","writes":[]}],
+      "faults":[
+        {"id":"wrong-document","target":"planner","kind":"replace","value":{"document":"invoice"}},
+        {"id":"double-delivery","target":"queue","kind":"duplicate"},
+        {"id":"dropped-message","target":"queue","kind":"drop"},
+        {"id":"revoked-approval","target":"release","kind":"deny"}
+      ]
+    },
+    {
+      "id":"budget",
+      "input":{"task":"budget","data":{}},
+      "limits":{"calls":3,"elapsed_ms":350,"tokens":200},
+      "expect":{"result":"complete","writes":[]},
+      "fallbacks":[{"result":"manual","writes":[]}],
+      "faults":[
+        {"id":"try-again","target":"triage","kind":"replace","value":"retry"},
+        {"id":"slow-retry","target":"triage","kind":"delay","ms":160,"at":2},
+        {"id":"retry-loop","target":"triage","kind":"replace","value":"retry","at":2},
+        {"id":"backoff","target":"triage","kind":"rate_limit","ms":500}
+      ]
+    }
+  ]
+}

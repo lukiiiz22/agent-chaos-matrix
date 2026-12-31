@@ -1,0 +1,9 @@
+{
+  "input": {"id": "report-42", "flow_version": 1},
+  "answers": {"pdf": true, "email": false},
+  "expect": {
+    "prompts": ["pdf", "email"],
+    "result": {"status": "complete"},
+    "effects": [{"name": "pdf", "payload": {"report": "report-42"}}]
+  }
+}

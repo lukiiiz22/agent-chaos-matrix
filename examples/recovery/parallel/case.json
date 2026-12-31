@@ -1,0 +1,12 @@
+{
+  "input": {"draft": "guide"},
+  "answers": {"editorial": true, "legal": false},
+  "expect": {
+    "prompts": ["editorial", "legal"],
+    "result": {"draft": "guide", "editorial": true, "legal": false},
+    "effects": [
+      {"name": "voted", "payload": {"team": "editorial", "approved": true}},
+      {"name": "voted", "payload": {"team": "legal", "approved": false}}
+    ]
+  }
+}
