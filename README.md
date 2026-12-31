@@ -1,7 +1,7 @@
 # Agent Chaos Matrix
 
 [![Tests](https://github.com/lukiiiz22/agent-chaos-matrix/actions/workflows/ci.yml/badge.svg)](https://github.com/lukiiiz22/agent-chaos-matrix/actions/workflows/ci.yml)
-[Open the workbench demo](https://lukiiiz22.github.io/agent-chaos-matrix/) · [Connect an agent](docs/integration.md) · [Method](docs/method.md) · [Checkpoint recovery](docs/recovery.md)
+[中文上手](docs/zh-CN.md) · [Try the booking puzzle](https://lukiiiz22.github.io/agent-chaos-matrix/booking.html#en) · [Open the workbench demo](https://lukiiiz22.github.io/agent-chaos-matrix/) · [Connect an agent](docs/integration.md) · [Method](docs/method.md) · [Checkpoint recovery](docs/recovery.md)
 
 **Which combination of faults makes your agent do the wrong thing?**
 
@@ -98,6 +98,10 @@ agent-chaos-matrix recovery demo retry --store .matrix
 ```
 
 This deliberately exits 1. Append `--fixed` for the compatible upgrade. All four single-crash tests pass on both versions, but one pair exposes a duplicate on the original change. A separate [historical rollback experiment](docs/rollback.md) reproduces a fixed upstream bug with identical application code.
+
+### What did it miss?
+
+[Share a test result](https://github.com/lukiiiz22/agent-chaos-matrix/issues/new?template=feedback.yml) if the lab missed a failure, flagged a safe fallback or was hard to connect to your workflow. A short synthetic example is enough. No telemetry is required.
 
 ## Boundaries
 

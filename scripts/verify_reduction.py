@@ -19,7 +19,7 @@ from agent_chaos_matrix.service import Service
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "dispatch"
 
 
-def main():
+def capture():
     suite = Suite.load(EXAMPLE / "suite.json")
     case = suite.scenarios[0]
     original, candidate = [EXAMPLE / f"{name}.py" for name in ("baseline", "candidate")]
@@ -48,6 +48,7 @@ def main():
             index, plan = indexed
             selected = {f.id for f in plan}
             outcomes = []
+            histories = []
             for revision, program in enumerate(revisions):
                 service = Service(case, plan)
                 launch(ENTRY, "matrix", program, root / f"{index}-{revision}", service, 60, workers)
@@ -62,10 +63,23 @@ def main():
                 if duplicate != (revision == 0 and pair <= selected):
                     raise RuntimeError(f"Counterexample to the reduction at subset {index}")
                 outcomes.append(duplicate)
-            return tuple(outcomes)
+                histories.append(
+                    {
+                        "result": service.result,
+                        "events": [
+                            [e.name, e.outcome, e.receipt, e.elapsed_ms] for e in service.events
+                        ],
+                    }
+                )
+            mask = sum(1 << i for i, name in enumerate(seed) if name in selected)
+            return mask, tuple(outcomes), histories
 
         with ThreadPoolExecutor(max_workers=2) as pool:
-            counts = Counter(pool.map(audit, enumerate(subsets)))
+            observed = list(pool.map(audit, enumerate(subsets)))
+    counts = Counter(verdict for _, verdict, _ in observed)
+    records = {mask: traces for mask, _, traces in observed}
+    if set(records) != set(range(128)) or counts != {(True, False): 32, (False, False): 96}:
+        raise RuntimeError("Incomplete subset audit")
 
     print(
         f"Reduction tested {reduction.reduction['checks']} sets. Exhaustive audit tested {len(subsets)}."
@@ -73,6 +87,12 @@ def main():
     print(f"Original duplicated, candidate correct: {counts[True, False]}")
     print(f"Both correct: {counts[False, False]}")
 
+    return {
+        "faults": list(seed),
+        "checks": reduction.reduction["checks"],
+        "records": [records[mask] for mask in range(128)],
+    }
+
 
 if __name__ == "__main__":
-    main()
+    capture()

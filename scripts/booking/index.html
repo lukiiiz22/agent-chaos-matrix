@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>哪两个故障会让 Agent 重复预约？ · Agent Chaos Matrix</title>
+<meta name="description" content="亲手试出导致 Agent 重复预约的最小故障组合。全部 128 组实验已在两个版本运行，免安装、无需 API key。">
+<meta property="og:title" content="哪两个故障会让 Agent 重复预约？">
+<meta property="og:image" content="https://lukiiiz22.github.io/agent-chaos-matrix/booking.png">
+<meta property="og:url" content="https://lukiiiz22.github.io/agent-chaos-matrix/booking.html">
+<style>__STYLE__</style>
+</head>
+<body>
+<header><div class="wrap flex">
+<a class="logo" href="https://lukiiiz22.github.io/agent-chaos-matrix/"><svg aria-hidden="true" viewBox="0 0 32 32" fill="currentColor"><path d="M1 1h8v8H1zm11 0h8v8h-8zM1 12h8v8H1zm11 11h8v8h-8zM1 23h8v8H1zm22 0h8v8h-8zm0-11h8v8h-8z"/><path d="M12 12h8v8h-8zM23 1h8v8h-8z" fill="#da492b"/></svg>Agent Chaos Matrix</a>
+<nav><button id="switch">English</button><a href="https://github.com/lukiiiz22/agent-chaos-matrix">GitHub ↗</a></nav>
+</div></header>
+<main class="wrap">
+<div class="eyebrow" id="eyebrow"></div><h1 id="q"></h1><p id="intro"></p>
+<div class="split">
+<section><div class="flex head"><h2 id="select"></h2><button id="reset"></button></div>
+<div id="choices"></div>
+</section>
+<section class="observations">
+<div class="flex head"><h2 id="observed"></h2><span id="set"></span></div>
+<div id="lanes"></div>
+<div id="conclusion" role="status" aria-live="polite"></div>
+<div class="flex tools"><button id="hint"></button><button id="share"></button></div>
+<details id="expand"><summary id="traceTitle"></summary><div id="traces"></div></details>
+</section>
+</div>
+<div class="more"><h2 id="why"></h2><p id="how"></p>
+<div class="actions"><a class="primary" id="source" href="https://github.com/lukiiiz22/agent-chaos-matrix/tree/main/examples/dispatch"></a>
+<a id="workbench" href="https://lukiiiz22.github.io/agent-chaos-matrix/#reduction"></a><a id="feedback" href="https://github.com/lukiiiz22/agent-chaos-matrix/issues/new?template=feedback.yml"></a></div>
+<p id="notice"></p></div>
+</main>
+<script id="evidence" type="application/json">__DATA__</script>
+<script>__APP__</script>
+</body>
+</html>

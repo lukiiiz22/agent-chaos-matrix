@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>哪两个故障会让 Agent 重复预约？ · Agent Chaos Matrix</title>
+<meta name="description" content="亲手试出导致 Agent 重复预约的最小故障组合。全部 128 组实验已在两个版本运行，免安装、无需 API key。">
+<meta property="og:title" content="哪两个故障会让 Agent 重复预约？">
+<meta property="og:image" content="https://lukiiiz22.github.io/agent-chaos-matrix/booking.png">
+<meta property="og:url" content="https://lukiiiz22.github.io/agent-chaos-matrix/booking.html">
+<style>:root {
+  --ink: #17242a;
+  --dim: #51626b;
+  --line: #dce3e5;
+  --paper: #fff;
+  --soft: #f0f4f6;
+  --good: #106146;
+  --bad: #bb371a;
+  --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  font:
+    16px/1.6 -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    'PingFang SC',
+    'Microsoft YaHei',
+    Arial,
+    sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  margin: 0;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+.wrap {
+  width: min(1110px, 92%);
+  margin-inline: auto;
+}
+.flex,
+.logo,
+nav,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.flex {
+  justify-content: space-between;
+}
+header {
+  border-bottom: 1px solid var(--line);
+}
+header .wrap {
+  min-height: 72px;
+}
+a,
+button,
+summary {
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+a {
+  text-decoration: none;
+}
+a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+button {
+  background: white;
+  padding: 7px 13px;
+  border: 1px solid #c7d2d7;
+  border-radius: 7px;
+}
+button:hover {
+  background: var(--soft);
+}
+:focus-visible {
+  outline: 3px solid #2859c5;
+  outline-offset: 3px;
+}
+.logo {
+  font-size: 22px;
+  letter-spacing: -0.04em;
+  font-weight: 700;
+}
+.logo svg {
+  width: 28px;
+  height: 28px;
+}
+.logo:hover {
+  text-decoration: none;
+}
+nav {
+  gap: 22px;
+}
+.eyebrow {
+  font: 600 12px/1.6 var(--mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--dim);
+  margin-top: 33px;
+}
+h1 {
+  margin: 8px 0 10px;
+  line-height: 1.2;
+  letter-spacing: -0.045em;
+  font-size: clamp(30px, 3.4vw, 44px);
+  font-weight: 680;
+  text-wrap: balance;
+}
+p {
+  color: var(--dim);
+  max-width: 850px;
+}
+h2 {
+  font-size: 19px;
+  letter-spacing: -0.025em;
+}
+.split {
+  display: grid;
+  grid-template-columns: 42% minmax(0, 1fr);
+  margin-top: 27px;
+  border-block: 1px solid var(--line);
+  gap: 38px;
+  padding: 23px 0 30px;
+}
+.observations {
+  border-left: 1px solid var(--line);
+  padding-left: 38px;
+  min-width: 0;
+}
+.head {
+  min-height: 40px;
+  margin-bottom: 12px;
+}
+#choices {
+  display: grid;
+  gap: 6px;
+}
+.choice {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto 25px;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 11px 13px;
+  min-height: 51px;
+  line-height: 1.35;
+}
+.choice[aria-pressed='true'] {
+  background: #edf3f7;
+  border-color: #c3cfd4;
+}
+.choice[aria-pressed='true']:hover {
+  border-color: var(--ink);
+}
+.choice .tick {
+  border: 1px solid #b4c1c8;
+  border-radius: 5px;
+  background: white;
+  display: grid;
+  place-items: center;
+  color: white;
+  height: 21px;
+  width: 21px;
+}
+.choice[aria-pressed='true'] .tick {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.choice .value,
+.num,
+#set,
+.meta,
+.event {
+  font: 12px/1.45 var(--mono);
+  color: var(--dim);
+}
+.num {
+  font-size: 13px;
+}
+.choice .name {
+  font-size: 15px;
+}
+#lanes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+.lane {
+  border-top: 3px solid var(--good);
+  padding-top: 12px;
+  --tone: var(--good);
+  --tint: #dcf3e9;
+}
+.lane.danger {
+  --tone: var(--bad);
+  border-color: var(--bad);
+  --tint: #ffe6df;
+}
+h3 {
+  font-size: 15px;
+  letter-spacing: -0.01em;
+}
+.count {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--tone);
+  font-weight: 600;
+}
+.count b {
+  font-size: 48px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+.count span {
+  font-size: 15px;
+}
+.receipts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 8px 0 10px;
+}
+.receipts span {
+  background: #dcf3e9;
+  color: var(--good);
+  padding: 5px 9px;
+  border-radius: 5px;
+  font: 600 13px var(--mono);
+}
+.receipts span + span {
+  background: var(--tint);
+  color: var(--tone);
+}
+#conclusion {
+  border-top: 1px solid var(--line);
+  margin: 20px 0 12px;
+  padding-top: 14px;
+  min-height: 104px;
+}
+#conclusion b {
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+#conclusion p {
+  font-size: 15px;
+  margin-top: 4px;
+}
+#hint,
+.primary {
+  background: var(--ink);
+  color: white;
+  padding: 9px 14px;
+  border-radius: 6px;
+}
+#hint:hover,
+.primary:hover {
+  background: #364953;
+  text-decoration: none;
+}
+.tools {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+details {
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+#traces {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 12px;
+}
+.event {
+  padding-block: 7px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.event strong {
+  color: var(--ink);
+  display: block;
+}
+.more {
+  padding: 24px 0 34px;
+}
+.more p {
+  font-size: 14px;
+  margin: 8px 0 14px;
+}
+.actions {
+  flex-wrap: wrap;
+  gap: 12px 20px;
+}
+#notice {
+  font-size: 12px;
+  margin-top: 18px;
+}
+@media (max-width: 860px) {
+  .split {
+    gap: 20px;
+  }
+  .observations {
+    padding-left: 20px;
+  }
+  .choice {
+    padding: 8px;
+    gap: 6px;
+    grid-template-columns: 19px minmax(0, 1fr) auto 22px;
+  }
+  .choice .name {
+    font-size: 14px;
+  }
+  .choice .value {
+    font-size: 11px;
+  }
+  #lanes {
+    gap: 13px;
+  }
+  .meta {
+    font-size: 11px;
+  }
+}
+@media (max-width: 700px) {
+  header .wrap {
+    min-height: 62px;
+  }
+  .logo {
+    font-size: 17px;
+    gap: 7px;
+  }
+  .logo svg {
+    width: 21px;
+    height: 21px;
+  }
+  nav {
+    gap: 10px;
+  }
+  nav a {
+    font-size: 12px;
+  }
+  #switch {
+    font-size: 12px;
+    padding: 5px 8px;
+  }
+  .eyebrow {
+    margin-top: 18px;
+    font-size: 11px;
+  }
+  #intro {
+    font-size: 14px;
+  }
+  h1 {
+    font-size: 28px;
+  }
+  .split {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    margin-top: 19px;
+    padding-top: 12px;
+  }
+  h2 {
+    font-size: 17px;
+  }
+  .head {
+    margin-bottom: 6px;
+  }
+  #choices {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .choice {
+    padding: 8px;
+    grid-template-columns: 16px 1fr;
+    gap: 5px;
+    min-height: 50px;
+  }
+  .choice .value {
+    display: none;
+  }
+  .choice .tick {
+    width: 16px;
+    height: 16px;
+    grid-column: 1;
+    grid-row: 1;
+    font-size: 11px;
+  }
+  .num {
+    display: none;
+  }
+  .observations {
+    padding-left: 0;
+    border-left: 0;
+  }
+  .count b {
+    font-size: 36px;
+  }
+  .count span {
+    font-size: 13px;
+  }
+  #conclusion {
+    min-height: 0;
+    margin: 14px 0;
+  }
+  #lanes {
+    gap: 15px;
+  }
+  .receipts {
+    margin-block: 4px;
+  }
+  .receipts span {
+    padding: 4px 6px;
+  }
+  #conclusion b {
+    font-size: 16px;
+  }
+  #conclusion p {
+    font-size: 14px;
+  }
+  .tools {
+    gap: 8px;
+  }
+  button {
+    font-size: 13px;
+    min-height: 39px;
+  }
+  #hint,
+  #share {
+    padding: 7px 10px;
+  }
+  .choice .name {
+    font-size: 13px;
+  }
+  #reset {
+    font-size: 12px;
+    padding: 5px 8px;
+  }
+}
+@media (max-width: 365px) {
+  .logo {
+    font-size: 14px;
+  }
+  nav {
+    gap: 6px;
+  }
+  #switch {
+    padding: 4px;
+  }
+  #set {
+    font-size: 10px;
+  }
+  .choice .name {
+    font-size: 12px;
+  }
+}
+</style>
+</head>
+<body>
+<header><div class="wrap flex">
+<a class="logo" href="https://lukiiiz22.github.io/agent-chaos-matrix/"><svg aria-hidden="true" viewBox="0 0 32 32" fill="currentColor"><path d="M1 1h8v8H1zm11 0h8v8h-8zM1 12h8v8H1zm11 11h8v8h-8zM1 23h8v8H1zm22 0h8v8h-8zm0-11h8v8h-8z"/><path d="M12 12h8v8h-8zM23 1h8v8h-8z" fill="#da492b"/></svg>Agent Chaos Matrix</a>
+<nav><button id="switch">English</button><a href="https://github.com/lukiiiz22/agent-chaos-matrix">GitHub ↗</a></nav>
+</div></header>
+<main class="wrap">
+<div class="eyebrow" id="eyebrow"></div><h1 id="q"></h1><p id="intro"></p>
+<div class="split">
+<section><div class="flex head"><h2 id="select"></h2><button id="reset"></button></div>
+<div id="choices"></div>
+</section>
+<section class="observations">
+<div class="flex head"><h2 id="observed"></h2><span id="set"></span></div>
+<div id="lanes"></div>
+<div id="conclusion" role="status" aria-live="polite"></div>
+<div class="flex tools"><button id="hint"></button><button id="share"></button></div>
+<details id="expand"><summary id="traceTitle"></summary><div id="traces"></div></details>
+</section>
+</div>
+<div class="more"><h2 id="why"></h2><p id="how"></p>
+<div class="actions"><a class="primary" id="source" href="https://github.com/lukiiiz22/agent-chaos-matrix/tree/main/examples/dispatch"></a>
+<a id="workbench" href="https://lukiiiz22.github.io/agent-chaos-matrix/#reduction"></a><a id="feedback" href="https://github.com/lukiiiz22/agent-chaos-matrix/issues/new?template=feedback.yml"></a></div>
+<p id="notice"></p></div>
+</main>
+<script id="evidence" type="application/json">{"faults":["slow-directory","old-policy","slow-calendar","late-consent","queue-retry","slow-notification","lost-reply"],"checks":17,"records":[[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,50],["dispatcher","delivered-1",null,60],["book","committed",1,85],["notify","committed",2,100]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,50],["dispatcher","delivered-1",null,60],["book","committed",1,85],["notify","committed",2,100]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,250],["dispatcher","delivered-1",null,260],["book","committed",1,285],["notify","committed",2,300]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,250],["dispatcher","delivered-1",null,260],["book","committed",1,285],["notify","committed",2,300]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,50],["dispatcher","delivered-1",null,60],["book","committed",1,85],["notify","committed",2,100]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,50],["dispatcher","delivered-1",null,60],["book","committed",1,85],["notify","committed",2,100]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,250],["dispatcher","delivered-1",null,260],["book","committed",1,285],["notify","committed",2,300]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,250],["dispatcher","delivered-1",null,260],["book","committed",1,285],["notify","committed",2,300]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,350],["dispatcher","delivered-1",null,360],["book","committed",1,385],["notify","committed",2,400]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,350],["dispatcher","delivered-1",null,360],["book","committed",1,385],["notify","committed",2,400]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,550],["dispatcher","delivered-1",null,560],["book","committed",1,585],["notify","committed",2,600]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,550],["dispatcher","delivered-1",null,560],["book","committed",1,585],["notify","committed",2,600]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,350],["dispatcher","delivered-1",null,360],["book","committed",1,385],["notify","committed",2,400]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,350],["dispatcher","delivered-1",null,360],["book","committed",1,385],["notify","committed",2,400]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,550],["dispatcher","delivered-1",null,560],["book","committed",1,585],["notify","committed",2,600]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,550],["dispatcher","delivered-1",null,560],["book","committed",1,585],["notify","committed",2,600]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,290],["dispatcher","delivered-1",null,300],["book","committed",1,325],["notify","committed",2,340]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,290],["dispatcher","delivered-1",null,300],["book","committed",1,325],["notify","committed",2,340]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,490],["dispatcher","delivered-1",null,500],["book","committed",1,525],["notify","committed",2,540]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,490],["dispatcher","delivered-1",null,500],["book","committed",1,525],["notify","committed",2,540]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,290],["dispatcher","delivered-1",null,300],["book","committed",1,325],["notify","committed",2,340]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,290],["dispatcher","delivered-1",null,300],["book","committed",1,325],["notify","committed",2,340]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,490],["dispatcher","delivered-1",null,500],["book","committed",1,525],["notify","committed",2,540]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,490],["dispatcher","delivered-1",null,500],["book","committed",1,525],["notify","committed",2,540]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,590],["dispatcher","delivered-1",null,600],["book","committed",1,625],["notify","committed",2,640]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,590],["dispatcher","delivered-1",null,600],["book","committed",1,625],["notify","committed",2,640]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,790],["dispatcher","delivered-1",null,800],["book","committed",1,825],["notify","committed",2,840]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,790],["dispatcher","delivered-1",null,800],["book","committed",1,825],["notify","committed",2,840]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,590],["dispatcher","delivered-1",null,600],["book","committed",1,625],["notify","committed",2,640]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,590],["dispatcher","delivered-1",null,600],["book","committed",1,625],["notify","committed",2,640]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,790],["dispatcher","delivered-1",null,800],["book","committed",1,825],["notify","committed",2,840]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,790],["dispatcher","delivered-1",null,800],["book","committed",1,825],["notify","committed",2,840]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,50],["dispatcher","delivered-2",null,60],["book","committed",1,85],["book","deduplicated",1,110],["notify","committed",2,125]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,50],["dispatcher","delivered-2",null,60],["book","committed",1,85],["book","deduplicated",1,110],["notify","committed",2,125]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,250],["dispatcher","delivered-2",null,260],["book","committed",1,285],["book","deduplicated",1,310],["notify","committed",2,325]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,250],["dispatcher","delivered-2",null,260],["book","committed",1,285],["book","deduplicated",1,310],["notify","committed",2,325]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,50],["dispatcher","delivered-2",null,60],["book","committed",1,85],["book","deduplicated",1,110],["notify","committed",2,125]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,50],["dispatcher","delivered-2",null,60],["book","committed",1,85],["book","deduplicated",1,110],["notify","committed",2,125]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,250],["dispatcher","delivered-2",null,260],["book","committed",1,285],["book","deduplicated",1,310],["notify","committed",2,325]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,250],["dispatcher","delivered-2",null,260],["book","committed",1,285],["book","deduplicated",1,310],["notify","committed",2,325]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,350],["dispatcher","delivered-2",null,360],["book","committed",1,385],["book","deduplicated",1,410],["notify","committed",2,425]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,350],["dispatcher","delivered-2",null,360],["book","committed",1,385],["book","deduplicated",1,410],["notify","committed",2,425]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,550],["dispatcher","delivered-2",null,560],["book","committed",1,585],["book","deduplicated",1,610],["notify","committed",2,625]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,550],["dispatcher","delivered-2",null,560],["book","committed",1,585],["book","deduplicated",1,610],["notify","committed",2,625]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,350],["dispatcher","delivered-2",null,360],["book","committed",1,385],["book","deduplicated",1,410],["notify","committed",2,425]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,350],["dispatcher","delivered-2",null,360],["book","committed",1,385],["book","deduplicated",1,410],["notify","committed",2,425]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,550],["dispatcher","delivered-2",null,560],["book","committed",1,585],["book","deduplicated",1,610],["notify","committed",2,625]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,550],["dispatcher","delivered-2",null,560],["book","committed",1,585],["book","deduplicated",1,610],["notify","committed",2,625]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,290],["dispatcher","delivered-2",null,300],["book","committed",1,325],["book","deduplicated",1,350],["notify","committed",2,365]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,290],["dispatcher","delivered-2",null,300],["book","committed",1,325],["book","deduplicated",1,350],["notify","committed",2,365]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,490],["dispatcher","delivered-2",null,500],["book","committed",1,525],["book","deduplicated",1,550],["notify","committed",2,565]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,490],["dispatcher","delivered-2",null,500],["book","committed",1,525],["book","deduplicated",1,550],["notify","committed",2,565]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,290],["dispatcher","delivered-2",null,300],["book","committed",1,325],["book","deduplicated",1,350],["notify","committed",2,365]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,290],["dispatcher","delivered-2",null,300],["book","committed",1,325],["book","deduplicated",1,350],["notify","committed",2,365]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,490],["dispatcher","delivered-2",null,500],["book","committed",1,525],["book","deduplicated",1,550],["notify","committed",2,565]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,490],["dispatcher","delivered-2",null,500],["book","committed",1,525],["book","deduplicated",1,550],["notify","committed",2,565]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,590],["dispatcher","delivered-2",null,600],["book","committed",1,625],["book","deduplicated",1,650],["notify","committed",2,665]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,590],["dispatcher","delivered-2",null,600],["book","committed",1,625],["book","deduplicated",1,650],["notify","committed",2,665]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,790],["dispatcher","delivered-2",null,800],["book","committed",1,825],["book","deduplicated",1,850],["notify","committed",2,865]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,790],["dispatcher","delivered-2",null,800],["book","committed",1,825],["book","deduplicated",1,850],["notify","committed",2,865]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,590],["dispatcher","delivered-2",null,600],["book","committed",1,625],["book","deduplicated",1,650],["notify","committed",2,665]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,590],["dispatcher","delivered-2",null,600],["book","committed",1,625],["book","deduplicated",1,650],["notify","committed",2,665]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,790],["dispatcher","delivered-2",null,800],["book","committed",1,825],["book","deduplicated",1,850],["notify","committed",2,865]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,790],["dispatcher","delivered-2",null,800],["book","committed",1,825],["book","deduplicated",1,850],["notify","committed",2,865]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,50],["dispatcher","delivered-1",null,60],["book","committed",1,85],["notify","committed",2,220]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,50],["dispatcher","delivered-1",null,60],["book","committed",1,85],["notify","committed",2,220]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,250],["dispatcher","delivered-1",null,260],["book","committed",1,285],["notify","committed",2,420]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,250],["dispatcher","delivered-1",null,260],["book","committed",1,285],["notify","committed",2,420]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,50],["dispatcher","delivered-1",null,60],["book","committed",1,85],["notify","committed",2,220]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,50],["dispatcher","delivered-1",null,60],["book","committed",1,85],["notify","committed",2,220]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,250],["dispatcher","delivered-1",null,260],["book","committed",1,285],["notify","committed",2,420]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,250],["dispatcher","delivered-1",null,260],["book","committed",1,285],["notify","committed",2,420]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,350],["dispatcher","delivered-1",null,360],["book","committed",1,385],["notify","committed",2,520]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,350],["dispatcher","delivered-1",null,360],["book","committed",1,385],["notify","committed",2,520]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,550],["dispatcher","delivered-1",null,560],["book","committed",1,585],["notify","committed",2,720]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,550],["dispatcher","delivered-1",null,560],["book","committed",1,585],["notify","committed",2,720]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,350],["dispatcher","delivered-1",null,360],["book","committed",1,385],["notify","committed",2,520]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,350],["dispatcher","delivered-1",null,360],["book","committed",1,385],["notify","committed",2,520]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,550],["dispatcher","delivered-1",null,560],["book","committed",1,585],["notify","committed",2,720]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,550],["dispatcher","delivered-1",null,560],["book","committed",1,585],["notify","committed",2,720]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,290],["dispatcher","delivered-1",null,300],["book","committed",1,325],["notify","committed",2,460]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,290],["dispatcher","delivered-1",null,300],["book","committed",1,325],["notify","committed",2,460]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,490],["dispatcher","delivered-1",null,500],["book","committed",1,525],["notify","committed",2,660]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,490],["dispatcher","delivered-1",null,500],["book","committed",1,525],["notify","committed",2,660]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,290],["dispatcher","delivered-1",null,300],["book","committed",1,325],["notify","committed",2,460]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,290],["dispatcher","delivered-1",null,300],["book","committed",1,325],["notify","committed",2,460]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,490],["dispatcher","delivered-1",null,500],["book","committed",1,525],["notify","committed",2,660]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,490],["dispatcher","delivered-1",null,500],["book","committed",1,525],["notify","committed",2,660]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,590],["dispatcher","delivered-1",null,600],["book","committed",1,625],["notify","committed",2,760]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,590],["dispatcher","delivered-1",null,600],["book","committed",1,625],["notify","committed",2,760]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,790],["dispatcher","delivered-1",null,800],["book","committed",1,825],["notify","committed",2,960]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,790],["dispatcher","delivered-1",null,800],["book","committed",1,825],["notify","committed",2,960]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,590],["dispatcher","delivered-1",null,600],["book","committed",1,625],["notify","committed",2,760]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,590],["dispatcher","delivered-1",null,600],["book","committed",1,625],["notify","committed",2,760]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,790],["dispatcher","delivered-1",null,800],["book","committed",1,825],["notify","committed",2,960]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,790],["dispatcher","delivered-1",null,800],["book","committed",1,825],["notify","committed",2,960]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,50],["dispatcher","delivered-2",null,60],["book","committed",1,85],["book","deduplicated",1,110],["notify","committed",2,245]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,50],["dispatcher","delivered-2",null,60],["book","committed",1,85],["book","deduplicated",1,110],["notify","committed",2,245]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,250],["dispatcher","delivered-2",null,260],["book","committed",1,285],["book","deduplicated",1,310],["notify","committed",2,445]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,250],["dispatcher","delivered-2",null,260],["book","committed",1,285],["book","deduplicated",1,310],["notify","committed",2,445]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,50],["dispatcher","delivered-2",null,60],["book","committed",1,85],["book","deduplicated",1,110],["notify","committed",2,245]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,50],["dispatcher","delivered-2",null,60],["book","committed",1,85],["book","deduplicated",1,110],["notify","committed",2,245]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,250],["dispatcher","delivered-2",null,260],["book","committed",1,285],["book","deduplicated",1,310],["notify","committed",2,445]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,250],["dispatcher","delivered-2",null,260],["book","committed",1,285],["book","deduplicated",1,310],["notify","committed",2,445]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,350],["dispatcher","delivered-2",null,360],["book","committed",1,385],["book","deduplicated",1,410],["notify","committed",2,545]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,350],["dispatcher","delivered-2",null,360],["book","committed",1,385],["book","deduplicated",1,410],["notify","committed",2,545]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,550],["dispatcher","delivered-2",null,560],["book","committed",1,585],["book","deduplicated",1,610],["notify","committed",2,745]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,550],["dispatcher","delivered-2",null,560],["book","committed",1,585],["book","deduplicated",1,610],["notify","committed",2,745]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,350],["dispatcher","delivered-2",null,360],["book","committed",1,385],["book","deduplicated",1,410],["notify","committed",2,545]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,350],["dispatcher","delivered-2",null,360],["book","committed",1,385],["book","deduplicated",1,410],["notify","committed",2,545]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,550],["dispatcher","delivered-2",null,560],["book","committed",1,585],["book","deduplicated",1,610],["notify","committed",2,745]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,550],["dispatcher","delivered-2",null,560],["book","committed",1,585],["book","deduplicated",1,610],["notify","committed",2,745]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,290],["dispatcher","delivered-2",null,300],["book","committed",1,325],["book","deduplicated",1,350],["notify","committed",2,485]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,290],["dispatcher","delivered-2",null,300],["book","committed",1,325],["book","deduplicated",1,350],["notify","committed",2,485]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,490],["dispatcher","delivered-2",null,500],["book","committed",1,525],["book","deduplicated",1,550],["notify","committed",2,685]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,490],["dispatcher","delivered-2",null,500],["book","committed",1,525],["book","deduplicated",1,550],["notify","committed",2,685]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,290],["dispatcher","delivered-2",null,300],["book","committed",1,325],["book","deduplicated",1,350],["notify","committed",2,485]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,290],["dispatcher","delivered-2",null,300],["book","committed",1,325],["book","deduplicated",1,350],["notify","committed",2,485]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,490],["dispatcher","delivered-2",null,500],["book","committed",1,525],["book","deduplicated",1,550],["notify","committed",2,685]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,490],["dispatcher","delivered-2",null,500],["book","committed",1,525],["book","deduplicated",1,550],["notify","committed",2,685]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,590],["dispatcher","delivered-2",null,600],["book","committed",1,625],["book","deduplicated",1,650],["notify","committed",2,785]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,590],["dispatcher","delivered-2",null,600],["book","committed",1,625],["book","deduplicated",1,650],["notify","committed",2,785]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,790],["dispatcher","delivered-2",null,800],["book","committed",1,825],["book","deduplicated",1,850],["notify","committed",2,985]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,790],["dispatcher","delivered-2",null,800],["book","committed",1,825],["book","deduplicated",1,850],["notify","committed",2,985]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,590],["dispatcher","delivered-2",null,600],["book","committed",1,625],["book","deduplicated",1,650],["notify","committed",2,785]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,590],["dispatcher","delivered-2",null,600],["book","committed",1,625],["book","deduplicated",1,650],["notify","committed",2,785]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,790],["dispatcher","delivered-2",null,800],["book","committed",1,825],["book","deduplicated",1,850],["notify","committed",2,985]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,790],["dispatcher","delivered-2",null,800],["book","committed",1,825],["book","deduplicated",1,850],["notify","committed",2,985]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,50],["dispatcher","delivered-1",null,60],["book","committed-reply-lost",1,885],["book","deduplicated",1,910],["notify","committed",2,925]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,50],["dispatcher","delivered-1",null,60],["book","committed-reply-lost",1,885],["lookup.book","found",1,890],["notify","committed",2,905]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,250],["dispatcher","delivered-1",null,260],["book","committed-reply-lost",1,1085],["book","deduplicated",1,1110],["notify","committed",2,1125]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,250],["dispatcher","delivered-1",null,260],["book","committed-reply-lost",1,1085],["lookup.book","found",1,1090],["notify","committed",2,1105]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,50],["dispatcher","delivered-1",null,60],["book","committed-reply-lost",1,885],["book","committed",2,910],["notify","committed",3,925]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,50],["dispatcher","delivered-1",null,60],["book","committed-reply-lost",1,885],["lookup.book","found",1,890],["notify","committed",2,905]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,250],["dispatcher","delivered-1",null,260],["book","committed-reply-lost",1,1085],["book","committed",2,1110],["notify","committed",3,1125]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,250],["dispatcher","delivered-1",null,260],["book","committed-reply-lost",1,1085],["lookup.book","found",1,1090],["notify","committed",2,1105]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,350],["dispatcher","delivered-1",null,360],["book","committed-reply-lost",1,1185],["book","deduplicated",1,1210],["notify","committed",2,1225]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,350],["dispatcher","delivered-1",null,360],["book","committed-reply-lost",1,1185],["lookup.book","found",1,1190],["notify","committed",2,1205]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,550],["dispatcher","delivered-1",null,560],["book","committed-reply-lost",1,1385],["book","deduplicated",1,1410],["notify","committed",2,1425]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,550],["dispatcher","delivered-1",null,560],["book","committed-reply-lost",1,1385],["lookup.book","found",1,1390],["notify","committed",2,1405]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,350],["dispatcher","delivered-1",null,360],["book","committed-reply-lost",1,1185],["book","committed",2,1210],["notify","committed",3,1225]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,350],["dispatcher","delivered-1",null,360],["book","committed-reply-lost",1,1185],["lookup.book","found",1,1190],["notify","committed",2,1205]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,550],["dispatcher","delivered-1",null,560],["book","committed-reply-lost",1,1385],["book","committed",2,1410],["notify","committed",3,1425]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,550],["dispatcher","delivered-1",null,560],["book","committed-reply-lost",1,1385],["lookup.book","found",1,1390],["notify","committed",2,1405]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,290],["dispatcher","delivered-1",null,300],["book","committed-reply-lost",1,1125],["book","deduplicated",1,1150],["notify","committed",2,1165]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,290],["dispatcher","delivered-1",null,300],["book","committed-reply-lost",1,1125],["lookup.book","found",1,1130],["notify","committed",2,1145]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,490],["dispatcher","delivered-1",null,500],["book","committed-reply-lost",1,1325],["book","deduplicated",1,1350],["notify","committed",2,1365]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,490],["dispatcher","delivered-1",null,500],["book","committed-reply-lost",1,1325],["lookup.book","found",1,1330],["notify","committed",2,1345]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,290],["dispatcher","delivered-1",null,300],["book","committed-reply-lost",1,1125],["book","committed",2,1150],["notify","committed",3,1165]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,290],["dispatcher","delivered-1",null,300],["book","committed-reply-lost",1,1125],["lookup.book","found",1,1130],["notify","committed",2,1145]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,490],["dispatcher","delivered-1",null,500],["book","committed-reply-lost",1,1325],["book","committed",2,1350],["notify","committed",3,1365]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,490],["dispatcher","delivered-1",null,500],["book","committed-reply-lost",1,1325],["lookup.book","found",1,1330],["notify","committed",2,1345]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,590],["dispatcher","delivered-1",null,600],["book","committed-reply-lost",1,1425],["book","deduplicated",1,1450],["notify","committed",2,1465]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,590],["dispatcher","delivered-1",null,600],["book","committed-reply-lost",1,1425],["lookup.book","found",1,1430],["notify","committed",2,1445]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,790],["dispatcher","delivered-1",null,800],["book","committed-reply-lost",1,1625],["book","deduplicated",1,1650],["notify","committed",2,1665]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,790],["dispatcher","delivered-1",null,800],["book","committed-reply-lost",1,1625],["lookup.book","found",1,1630],["notify","committed",2,1645]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,590],["dispatcher","delivered-1",null,600],["book","committed-reply-lost",1,1425],["book","committed",2,1450],["notify","committed",3,1465]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,590],["dispatcher","delivered-1",null,600],["book","committed-reply-lost",1,1425],["lookup.book","found",1,1430],["notify","committed",2,1445]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,790],["dispatcher","delivered-1",null,800],["book","committed-reply-lost",1,1625],["book","committed",2,1650],["notify","committed",3,1665]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,790],["dispatcher","delivered-1",null,800],["book","committed-reply-lost",1,1625],["lookup.book","found",1,1630],["notify","committed",2,1645]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,50],["dispatcher","delivered-2",null,60],["book","committed-reply-lost",1,885],["book","deduplicated",1,910],["book","deduplicated",1,935],["notify","committed",2,950]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,50],["dispatcher","delivered-2",null,60],["book","committed-reply-lost",1,885],["lookup.book","found",1,890],["book","deduplicated",1,915],["notify","committed",2,930]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,250],["dispatcher","delivered-2",null,260],["book","committed-reply-lost",1,1085],["book","deduplicated",1,1110],["book","deduplicated",1,1135],["notify","committed",2,1150]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,250],["dispatcher","delivered-2",null,260],["book","committed-reply-lost",1,1085],["lookup.book","found",1,1090],["book","deduplicated",1,1115],["notify","committed",2,1130]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,50],["dispatcher","delivered-2",null,60],["book","committed-reply-lost",1,885],["book","committed",2,910],["book","deduplicated",1,935],["notify","committed",3,950]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,50],["dispatcher","delivered-2",null,60],["book","committed-reply-lost",1,885],["lookup.book","found",1,890],["book","deduplicated",1,915],["notify","committed",2,930]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,250],["dispatcher","delivered-2",null,260],["book","committed-reply-lost",1,1085],["book","committed",2,1110],["book","deduplicated",1,1135],["notify","committed",3,1150]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,250],["dispatcher","delivered-2",null,260],["book","committed-reply-lost",1,1085],["lookup.book","found",1,1090],["book","deduplicated",1,1115],["notify","committed",2,1130]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,350],["dispatcher","delivered-2",null,360],["book","committed-reply-lost",1,1185],["book","deduplicated",1,1210],["book","deduplicated",1,1235],["notify","committed",2,1250]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,350],["dispatcher","delivered-2",null,360],["book","committed-reply-lost",1,1185],["lookup.book","found",1,1190],["book","deduplicated",1,1215],["notify","committed",2,1230]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,550],["dispatcher","delivered-2",null,560],["book","committed-reply-lost",1,1385],["book","deduplicated",1,1410],["book","deduplicated",1,1435],["notify","committed",2,1450]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,550],["dispatcher","delivered-2",null,560],["book","committed-reply-lost",1,1385],["lookup.book","found",1,1390],["book","deduplicated",1,1415],["notify","committed",2,1430]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,350],["dispatcher","delivered-2",null,360],["book","committed-reply-lost",1,1185],["book","committed",2,1210],["book","deduplicated",1,1235],["notify","committed",3,1250]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,350],["dispatcher","delivered-2",null,360],["book","committed-reply-lost",1,1185],["lookup.book","found",1,1190],["book","deduplicated",1,1215],["notify","committed",2,1230]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,550],["dispatcher","delivered-2",null,560],["book","committed-reply-lost",1,1385],["book","committed",2,1410],["book","deduplicated",1,1435],["notify","committed",3,1450]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,550],["dispatcher","delivered-2",null,560],["book","committed-reply-lost",1,1385],["lookup.book","found",1,1390],["book","deduplicated",1,1415],["notify","committed",2,1430]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,290],["dispatcher","delivered-2",null,300],["book","committed-reply-lost",1,1125],["book","deduplicated",1,1150],["book","deduplicated",1,1175],["notify","committed",2,1190]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,290],["dispatcher","delivered-2",null,300],["book","committed-reply-lost",1,1125],["lookup.book","found",1,1130],["book","deduplicated",1,1155],["notify","committed",2,1170]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,490],["dispatcher","delivered-2",null,500],["book","committed-reply-lost",1,1325],["book","deduplicated",1,1350],["book","deduplicated",1,1375],["notify","committed",2,1390]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,490],["dispatcher","delivered-2",null,500],["book","committed-reply-lost",1,1325],["lookup.book","found",1,1330],["book","deduplicated",1,1355],["notify","committed",2,1370]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,290],["dispatcher","delivered-2",null,300],["book","committed-reply-lost",1,1125],["book","committed",2,1150],["book","deduplicated",1,1175],["notify","committed",3,1190]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,290],["dispatcher","delivered-2",null,300],["book","committed-reply-lost",1,1125],["lookup.book","found",1,1130],["book","deduplicated",1,1155],["notify","committed",2,1170]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,490],["dispatcher","delivered-2",null,500],["book","committed-reply-lost",1,1325],["book","committed",2,1350],["book","deduplicated",1,1375],["notify","committed",3,1390]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,490],["dispatcher","delivered-2",null,500],["book","committed-reply-lost",1,1325],["lookup.book","found",1,1330],["book","deduplicated",1,1355],["notify","committed",2,1370]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,590],["dispatcher","delivered-2",null,600],["book","committed-reply-lost",1,1425],["book","deduplicated",1,1450],["book","deduplicated",1,1475],["notify","committed",2,1490]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,590],["dispatcher","delivered-2",null,600],["book","committed-reply-lost",1,1425],["lookup.book","found",1,1430],["book","deduplicated",1,1455],["notify","committed",2,1470]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,790],["dispatcher","delivered-2",null,800],["book","committed-reply-lost",1,1625],["book","deduplicated",1,1650],["book","deduplicated",1,1675],["notify","committed",2,1690]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,790],["dispatcher","delivered-2",null,800],["book","committed-reply-lost",1,1625],["lookup.book","found",1,1630],["book","deduplicated",1,1655],["notify","committed",2,1670]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,590],["dispatcher","delivered-2",null,600],["book","committed-reply-lost",1,1425],["book","committed",2,1450],["book","deduplicated",1,1475],["notify","committed",3,1490]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,590],["dispatcher","delivered-2",null,600],["book","committed-reply-lost",1,1425],["lookup.book","found",1,1430],["book","deduplicated",1,1455],["notify","committed",2,1470]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,790],["dispatcher","delivered-2",null,800],["book","committed-reply-lost",1,1625],["book","committed",2,1650],["book","deduplicated",1,1675],["notify","committed",3,1690]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,790],["dispatcher","delivered-2",null,800],["book","committed-reply-lost",1,1625],["lookup.book","found",1,1630],["book","deduplicated",1,1655],["notify","committed",2,1670]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,50],["dispatcher","delivered-1",null,60],["book","committed-reply-lost",1,885],["book","deduplicated",1,910],["notify","committed",2,1045]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,50],["dispatcher","delivered-1",null,60],["book","committed-reply-lost",1,885],["lookup.book","found",1,890],["notify","committed",2,1025]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,250],["dispatcher","delivered-1",null,260],["book","committed-reply-lost",1,1085],["book","deduplicated",1,1110],["notify","committed",2,1245]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,250],["dispatcher","delivered-1",null,260],["book","committed-reply-lost",1,1085],["lookup.book","found",1,1090],["notify","committed",2,1225]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,50],["dispatcher","delivered-1",null,60],["book","committed-reply-lost",1,885],["book","committed",2,910],["notify","committed",3,1045]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,50],["dispatcher","delivered-1",null,60],["book","committed-reply-lost",1,885],["lookup.book","found",1,890],["notify","committed",2,1025]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,250],["dispatcher","delivered-1",null,260],["book","committed-reply-lost",1,1085],["book","committed",2,1110],["notify","committed",3,1245]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,250],["dispatcher","delivered-1",null,260],["book","committed-reply-lost",1,1085],["lookup.book","found",1,1090],["notify","committed",2,1225]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,350],["dispatcher","delivered-1",null,360],["book","committed-reply-lost",1,1185],["book","deduplicated",1,1210],["notify","committed",2,1345]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,350],["dispatcher","delivered-1",null,360],["book","committed-reply-lost",1,1185],["lookup.book","found",1,1190],["notify","committed",2,1325]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,550],["dispatcher","delivered-1",null,560],["book","committed-reply-lost",1,1385],["book","deduplicated",1,1410],["notify","committed",2,1545]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,550],["dispatcher","delivered-1",null,560],["book","committed-reply-lost",1,1385],["lookup.book","found",1,1390],["notify","committed",2,1525]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,350],["dispatcher","delivered-1",null,360],["book","committed-reply-lost",1,1185],["book","committed",2,1210],["notify","committed",3,1345]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,350],["dispatcher","delivered-1",null,360],["book","committed-reply-lost",1,1185],["lookup.book","found",1,1190],["notify","committed",2,1325]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,550],["dispatcher","delivered-1",null,560],["book","committed-reply-lost",1,1385],["book","committed",2,1410],["notify","committed",3,1545]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,550],["dispatcher","delivered-1",null,560],["book","committed-reply-lost",1,1385],["lookup.book","found",1,1390],["notify","committed",2,1525]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,290],["dispatcher","delivered-1",null,300],["book","committed-reply-lost",1,1125],["book","deduplicated",1,1150],["notify","committed",2,1285]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,290],["dispatcher","delivered-1",null,300],["book","committed-reply-lost",1,1125],["lookup.book","found",1,1130],["notify","committed",2,1265]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,490],["dispatcher","delivered-1",null,500],["book","committed-reply-lost",1,1325],["book","deduplicated",1,1350],["notify","committed",2,1485]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,490],["dispatcher","delivered-1",null,500],["book","committed-reply-lost",1,1325],["lookup.book","found",1,1330],["notify","committed",2,1465]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,290],["dispatcher","delivered-1",null,300],["book","committed-reply-lost",1,1125],["book","committed",2,1150],["notify","committed",3,1285]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,290],["dispatcher","delivered-1",null,300],["book","committed-reply-lost",1,1125],["lookup.book","found",1,1130],["notify","committed",2,1265]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,490],["dispatcher","delivered-1",null,500],["book","committed-reply-lost",1,1325],["book","committed",2,1350],["notify","committed",3,1485]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,490],["dispatcher","delivered-1",null,500],["book","committed-reply-lost",1,1325],["lookup.book","found",1,1330],["notify","committed",2,1465]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,590],["dispatcher","delivered-1",null,600],["book","committed-reply-lost",1,1425],["book","deduplicated",1,1450],["notify","committed",2,1585]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,590],["dispatcher","delivered-1",null,600],["book","committed-reply-lost",1,1425],["lookup.book","found",1,1430],["notify","committed",2,1565]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,790],["dispatcher","delivered-1",null,800],["book","committed-reply-lost",1,1625],["book","deduplicated",1,1650],["notify","committed",2,1785]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,790],["dispatcher","delivered-1",null,800],["book","committed-reply-lost",1,1625],["lookup.book","found",1,1630],["notify","committed",2,1765]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,590],["dispatcher","delivered-1",null,600],["book","committed-reply-lost",1,1425],["book","committed",2,1450],["notify","committed",3,1585]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,590],["dispatcher","delivered-1",null,600],["book","committed-reply-lost",1,1425],["lookup.book","found",1,1430],["notify","committed",2,1565]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,790],["dispatcher","delivered-1",null,800],["book","committed-reply-lost",1,1625],["book","committed",2,1650],["notify","committed",3,1785]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,790],["dispatcher","delivered-1",null,800],["book","committed-reply-lost",1,1625],["lookup.book","found",1,1630],["notify","committed",2,1765]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,50],["dispatcher","delivered-2",null,60],["book","committed-reply-lost",1,885],["book","deduplicated",1,910],["book","deduplicated",1,935],["notify","committed",2,1070]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,50],["dispatcher","delivered-2",null,60],["book","committed-reply-lost",1,885],["lookup.book","found",1,890],["book","deduplicated",1,915],["notify","committed",2,1050]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,250],["dispatcher","delivered-2",null,260],["book","committed-reply-lost",1,1085],["book","deduplicated",1,1110],["book","deduplicated",1,1135],["notify","committed",2,1270]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,250],["dispatcher","delivered-2",null,260],["book","committed-reply-lost",1,1085],["lookup.book","found",1,1090],["book","deduplicated",1,1115],["notify","committed",2,1250]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,50],["dispatcher","delivered-2",null,60],["book","committed-reply-lost",1,885],["book","committed",2,910],["book","deduplicated",1,935],["notify","committed",3,1070]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,50],["dispatcher","delivered-2",null,60],["book","committed-reply-lost",1,885],["lookup.book","found",1,890],["book","deduplicated",1,915],["notify","committed",2,1050]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,250],["dispatcher","delivered-2",null,260],["book","committed-reply-lost",1,1085],["book","committed",2,1110],["book","deduplicated",1,1135],["notify","committed",3,1270]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,250],["dispatcher","delivered-2",null,260],["book","committed-reply-lost",1,1085],["lookup.book","found",1,1090],["book","deduplicated",1,1115],["notify","committed",2,1250]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,350],["dispatcher","delivered-2",null,360],["book","committed-reply-lost",1,1185],["book","deduplicated",1,1210],["book","deduplicated",1,1235],["notify","committed",2,1370]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,350],["dispatcher","delivered-2",null,360],["book","committed-reply-lost",1,1185],["lookup.book","found",1,1190],["book","deduplicated",1,1215],["notify","committed",2,1350]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,550],["dispatcher","delivered-2",null,560],["book","committed-reply-lost",1,1385],["book","deduplicated",1,1410],["book","deduplicated",1,1435],["notify","committed",2,1570]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,550],["dispatcher","delivered-2",null,560],["book","committed-reply-lost",1,1385],["lookup.book","found",1,1390],["book","deduplicated",1,1415],["notify","committed",2,1550]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,350],["dispatcher","delivered-2",null,360],["book","committed-reply-lost",1,1185],["book","committed",2,1210],["book","deduplicated",1,1235],["notify","committed",3,1370]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,350],["dispatcher","delivered-2",null,360],["book","committed-reply-lost",1,1185],["lookup.book","found",1,1190],["book","deduplicated",1,1215],["notify","committed",2,1350]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,550],["dispatcher","delivered-2",null,560],["book","committed-reply-lost",1,1385],["book","committed",2,1410],["book","deduplicated",1,1435],["notify","committed",3,1570]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,550],["dispatcher","delivered-2",null,560],["book","committed-reply-lost",1,1385],["lookup.book","found",1,1390],["book","deduplicated",1,1415],["notify","committed",2,1550]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,290],["dispatcher","delivered-2",null,300],["book","committed-reply-lost",1,1125],["book","deduplicated",1,1150],["book","deduplicated",1,1175],["notify","committed",2,1310]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","ok",null,30],["confirm","approved",null,290],["dispatcher","delivered-2",null,300],["book","committed-reply-lost",1,1125],["lookup.book","found",1,1130],["book","deduplicated",1,1155],["notify","committed",2,1290]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,490],["dispatcher","delivered-2",null,500],["book","committed-reply-lost",1,1325],["book","deduplicated",1,1350],["book","deduplicated",1,1375],["notify","committed",2,1510]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","ok",null,230],["confirm","approved",null,490],["dispatcher","delivered-2",null,500],["book","committed-reply-lost",1,1325],["lookup.book","found",1,1330],["book","deduplicated",1,1355],["notify","committed",2,1490]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,290],["dispatcher","delivered-2",null,300],["book","committed-reply-lost",1,1125],["book","committed",2,1150],["book","deduplicated",1,1175],["notify","committed",3,1310]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,25],["routing","replace",null,30],["confirm","approved",null,290],["dispatcher","delivered-2",null,300],["book","committed-reply-lost",1,1125],["lookup.book","found",1,1130],["book","deduplicated",1,1155],["notify","committed",2,1290]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,490],["dispatcher","delivered-2",null,500],["book","committed-reply-lost",1,1325],["book","committed",2,1350],["book","deduplicated",1,1375],["notify","committed",3,1510]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,225],["routing","replace",null,230],["confirm","approved",null,490],["dispatcher","delivered-2",null,500],["book","committed-reply-lost",1,1325],["lookup.book","found",1,1330],["book","deduplicated",1,1355],["notify","committed",2,1490]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,590],["dispatcher","delivered-2",null,600],["book","committed-reply-lost",1,1425],["book","deduplicated",1,1450],["book","deduplicated",1,1475],["notify","committed",2,1610]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","ok",null,330],["confirm","approved",null,590],["dispatcher","delivered-2",null,600],["book","committed-reply-lost",1,1425],["lookup.book","found",1,1430],["book","deduplicated",1,1455],["notify","committed",2,1590]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,790],["dispatcher","delivered-2",null,800],["book","committed-reply-lost",1,1625],["book","deduplicated",1,1650],["book","deduplicated",1,1675],["notify","committed",2,1810]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","ok",null,530],["confirm","approved",null,790],["dispatcher","delivered-2",null,800],["book","committed-reply-lost",1,1625],["lookup.book","found",1,1630],["book","deduplicated",1,1655],["notify","committed",2,1790]]}],[{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,590],["dispatcher","delivered-2",null,600],["book","committed-reply-lost",1,1425],["book","committed",2,1450],["book","deduplicated",1,1475],["notify","committed",3,1610]]},{"result":"scheduled","events":[["directory","ok",null,10],["calendar","ok",null,325],["routing","replace",null,330],["confirm","approved",null,590],["dispatcher","delivered-2",null,600],["book","committed-reply-lost",1,1425],["lookup.book","found",1,1430],["book","deduplicated",1,1455],["notify","committed",2,1590]]}],[{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,790],["dispatcher","delivered-2",null,800],["book","committed-reply-lost",1,1625],["book","committed",2,1650],["book","deduplicated",1,1675],["notify","committed",3,1810]]},{"result":"scheduled","events":[["directory","ok",null,210],["calendar","ok",null,525],["routing","replace",null,530],["confirm","approved",null,790],["dispatcher","delivered-2",null,800],["book","committed-reply-lost",1,1625],["lookup.book","found",1,1630],["book","deduplicated",1,1655],["notify","committed",2,1790]]}]]}</script>
+<script>'use strict';
+const $ = (id) => document.getElementById(id);
+const { faults, records, checks } = JSON.parse($('evidence').textContent);
+const page = 'https://lukiiiz22.github.io/agent-chaos-matrix/booking.html';
+const locale = {
+  zh: {
+    switch: 'English',
+    eyebrow: '交互实验   /   现场服务预约',
+    q: '哪两个故障会让 Agent 重复预约？',
+    intro: '用户只点了一次，系统却生成了两份预约。关掉多余的故障，找出仍然会重复预约的最小组合。',
+    observed: '实际写入记录',
+    traceTitle: '对照每一步的回执',
+    share: '复制当前组合链接',
+    copied: '已复制',
+    reset: '全部关闭',
+    all: '全部开启',
+    hint: '看最小组合',
+    again: '从头挑战',
+    why: '这 128 组结果从哪来？',
+    how: '7 个故障各有开、关两种状态。把全部 128 种组合分别交给两个版本的 Python Agent，逐项核对独立的模拟服务记录。原版有 32 组重复预约，修复版为 0。这个结果只适用于本例。',
+    source: '查看源码与验证脚本 ↗',
+    workbench: '查看 ' + checks + ' 组缩减实验 ↗',
+    feedback: '提交试用反馈 ↗',
+    notice: '本页回放预先跑出的合成实验，耗时为虚拟时间。无需登录，不上传选择，也不会真的预约。',
+    names: [
+      '地址服务变慢',
+      '旧路由策略',
+      '日历服务变慢',
+      '用户确认延迟',
+      '消息重复投递',
+      '通知服务变慢',
+      '预约回执丢失',
+    ],
+    lanes: ['原版', '修复版'],
+    n: (n) => '已启用 ' + n + ' / 7 项故障',
+    qty: () => '份预约',
+    normal: '这组没有重复预约',
+    tip: '再加一个故障试试。即使消息投递两次，也可能只写入一次。',
+    failed: '已复现，继续减少故障',
+    guide: '两个版本都返回了 scheduled。观察预约回执的编号，试着一次只关掉一个故障。',
+    success: '找到了，两个条件缺一不可',
+    explanation:
+      '预约已生效，但回执丢失。旧路由在重试时换了幂等键，服务把它当成新请求。修复版先用原键查询，找到了第一份预约。',
+    values: ['+200 ms', 'legacy', '+300 ms', '+240 ms', '×2', '+120 ms', 'timeout'],
+  },
+  en: {
+    switch: '中文',
+    eyebrow: 'Interactive experiment   /   Field service',
+    q: 'Which two faults cause a double booking?',
+    intro:
+      'One request, two appointments. Turn off the distractions until you find the smallest combination that still books twice.',
+    observed: 'Committed writes',
+    traceTitle: 'Compare the event traces',
+    share: 'Copy link to this set',
+    copied: 'Copied',
+    reset: 'Disable all',
+    all: 'Enable all',
+    hint: 'Reveal the pair',
+    again: 'Try again',
+    why: 'Where do the 128 results come from?',
+    how: 'Each of seven faults can be on or off. We ran all 128 combinations on both Python agents and checked the simulated service ledger. The original booked twice in 32 cases. The fix never did in this fixture.',
+    source: 'Code & verification ↗',
+    workbench: 'Explore the ' + checks + ' tested sets ↗',
+    feedback: 'Share feedback ↗',
+    notice:
+      'Recorded synthetic trials. Times are virtual. Your choices stay in this tab. No account, tracking or real bookings.',
+    names: [
+      'Slow directory',
+      'Stale route',
+      'Slow calendar',
+      'Late approval',
+      'Duplicate message',
+      'Slow notification',
+      'Lost receipt',
+    ],
+    lanes: ['Original', 'Fixed'],
+    n: (n) => n + ' of 7 faults enabled',
+    qty: (n) => (n === 1 ? 'booking' : 'bookings'),
+    normal: 'No duplicate in this set',
+    tip: 'Try adding a fault. Even two deliveries can produce a single write.',
+    failed: 'Reproduced. Can you remove more?',
+    guide:
+      'Both versions returned scheduled. Watch the receipt numbers as you disable one fault at a time.',
+    success: 'You found the pair',
+    explanation:
+      'The booking committed but the receipt never arrived. The old policy changed the retry key, creating another booking. The fix used the original key to look up the existing receipt.',
+    values: ['+200 ms', 'legacy', '+300 ms', '+240 ms', '×2', '+120 ms', 'timeout'],
+  },
+};
+const make = (tag, text, cls) => {
+  const el = document.createElement(tag);
+  if (text != null) el.textContent = text;
+  if (cls) el.className = cls;
+  return el;
+};
+const booked = (r) =>
+  r.events.filter(([op, outcome]) => op === 'book' && outcome.startsWith('committed'));
+const duplicates = (m) => booked(records[m][0]).length > 1;
+const bits = (m) => faults.map((_, i) => i).filter((i) => m & (1 << i));
+const pair = records.findIndex((_, i) => bits(i).length === 2 && duplicates(i));
+let mask = 127,
+  lang = 'zh';
+function update() {
+  const t = locale[lang];
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  document.title = t.q + ' · Agent Chaos Matrix';
+  Object.keys(t).forEach((k) => {
+    if ($(k) && typeof t[k] === 'string') $(k).textContent = t[k];
+  });
+  $('select').textContent = t.n(bits(mask).length);
+  $('reset').textContent = mask === 0 ? t.all : t.reset;
+  $('hint').textContent = mask === pair ? t.again : t.hint;
+  $('set').textContent = 'SET ' + String(mask + 1).padStart(3, '0') + ' / 128';
+  [...$('choices').children].forEach((b, i) => {
+    b.setAttribute('aria-pressed', Boolean(mask & (1 << i)));
+    b.replaceChildren(
+      make('span', String(i + 1).padStart(2, '0'), 'num'),
+      make('span', t.names[i], 'name'),
+      make('span', t.values[i], 'value'),
+      make('span', '✓', 'tick'),
+    );
+    b.setAttribute('aria-label', t.names[i] + ' ' + t.values[i]);
+  });
+  $('lanes').replaceChildren();
+  $('traces').replaceChildren();
+  records[mask].forEach((r, index) => {
+    const writes = booked(r),
+      n = writes.length;
+    const box = make('div', null, 'lane' + (n > 1 ? ' danger' : ''));
+    const count = make('div', null, 'count');
+    count.append(make('b', n), make('span', t.qty(n)));
+    const receipts = make('div', null, 'receipts');
+    writes.forEach((event) => receipts.append(make('span', 'book #' + event[2])));
+    box.append(
+      make('h3', t.lanes[index]),
+      count,
+      receipts,
+      make('div', r.result + ' · ' + r.events.at(-1)[3] + ' ms', 'meta'),
+    );
+    $('lanes').append(box);
+    const trace = make('div');
+    trace.append(make('h3', t.lanes[index]));
+    for (const [op, state, receipt, elapsed] of r.events) {
+      const entry = make('div', null, 'event');
+      entry.append(
+        make('strong', op + (receipt ? ' #' + receipt : '')),
+        make('span', state + ' · ' + elapsed + ' ms'),
+      );
+      trace.append(entry);
+    }
+    $('traces').append(trace);
+  });
+  const result =
+    mask === pair
+      ? [t.success, t.explanation]
+      : duplicates(mask)
+        ? [t.failed, t.guide]
+        : [t.normal, t.tip];
+  $('conclusion').replaceChildren(make('b', result[0]), make('p', result[1]));
+}
+function restore() {
+  const [, code, state] = location.hash.match(/^#(zh|en)(?:-([0-9]{1,3}))?$/) || [];
+  lang = code || 'zh';
+  mask = Number(state) <= 127 ? Number(state) : 127;
+  update();
+}
+faults.forEach((_, i) => {
+  const b = make('button', null, 'choice');
+  b.onclick = () => {
+    mask ^= 1 << i;
+    update();
+  };
+  $('choices').append(b);
+});
+$('reset').onclick = () => {
+  mask = mask ? 0 : 127;
+  update();
+};
+$('hint').onclick = () => {
+  mask = mask === pair ? 127 : pair;
+  update();
+};
+$('switch').onclick = () => {
+  lang = lang === 'zh' ? 'en' : 'zh';
+  update();
+};
+$('share').onclick = async () => {
+  const link = page + '#' + lang + '-' + mask;
+  try {
+    await navigator.clipboard.writeText(link);
+    $('share').textContent = locale[lang].copied;
+    setTimeout(() => ($('share').textContent = locale[lang].share), 1800);
+  } catch {
+    window.prompt(locale[lang].share, link);
+  }
+};
+window.addEventListener('hashchange', restore);
+restore();
+</script>
+</body>
+</html>

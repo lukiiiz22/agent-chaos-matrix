@@ -1,0 +1,31 @@
+name: Field feedback
+description: Share a result or a failure you want to test. 中文反馈也欢迎。
+title: "[Field feedback] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is a public issue. Share only synthetic examples. No private logs, credentials, customer data or raw checkpoints.
+  - type: dropdown
+    id: stage
+    attributes:
+      label: What have you tried?
+      options:
+        - The interactive demo
+        - The built-in Python examples
+        - My own agent or workflow
+        - A CI check on a real project
+    validations:
+      required: true
+  - type: textarea
+    id: observation
+    attributes:
+      label: What did you expect, and what actually happened?
+      placeholder: "For example, the adapter handles a timeout but retries the wrong approval."
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Framework and version (optional)
+      placeholder: "Python 3.12, LangGraph 1.x"
