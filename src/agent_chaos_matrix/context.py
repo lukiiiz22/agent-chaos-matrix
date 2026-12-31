@@ -55,6 +55,7 @@ class Context:
         handler: Callable[P, Any],
         *,
         model: bool = False,
+        awaitable: bool | None = None,
         ms: int = 0,
         tokens: int = 0,
     ) -> Callable[P, Any]:
@@ -63,7 +64,16 @@ class Context:
         def before() -> dict[str, Json]:
             return self._request("model" if model else "tool", name, ms, tokens, delegate=True)
 
-        if inspect.iscoroutinefunction(handler):
+        # A callable SDK client may expose its coroutine on __call__. The
+        # replacement must keep the same awaitable boundary as the real result.
+        if awaitable is None:
+            target: Any = handler
+            while isinstance(target, functools.partial):
+                target = target.func
+            awaitable = inspect.iscoroutinefunction(target) or inspect.iscoroutinefunction(
+                target.__call__
+            )
+        if awaitable:
 
             @functools.wraps(handler)
             async def asynchronous(*args: P.args, **kwargs: P.kwargs) -> Any:

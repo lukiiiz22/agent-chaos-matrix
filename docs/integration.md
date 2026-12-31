@@ -54,13 +54,15 @@ The worker puts the adapter's directory on its import path. Install other applic
 | API | What is observed |
 | --- | --- |
 | `ctx.read(site, value, ms=0)` | A deterministic tool result. The value is already computed. |
-| `ctx.wrap(site, handler, model=False, ms=0, tokens=0)` | A read-only callable, synchronous or async. Exceptions or replacement values can be injected before it runs. Normal calls execute the supplied handler. |
+| `ctx.wrap(site, handler, model=False, awaitable=None, ms=0, tokens=0)` | A read-only callable, synchronous or async. Exceptions or replacement values can be injected before it runs. Normal calls execute the supplied handler. |
 | `ctx.model(site, reply, tokens=0, ms=0)` | A scripted model output and fixture usage. |
 | `ctx.write(site, payload, key=None, ms=0)` | An atomic simulated commit. Returns the original integer receipt on a same-key retry. |
 | `ctx.lookup(site, key=..., ms=0)` | Read a receipt by operation and key. Its fault target is `lookup.<site>`. |
 | `ctx.approve(question, subject, ms=0)` | A scripted decision on the exact JSON value. A later denial revokes the prior decision. |
 | `ctx.handoff(site, message, ms=0)` | A list containing one message, two copies or no messages. Process the list in your consumer. |
 | `ctx.wait(ms)` | Advance the virtual clock without sleeping. |
+
+The wrapper recognizes coroutine functions, callable objects with an async `__call__` and partials. Set `awaitable=True` for a synchronous factory that returns a coroutine or a decorator that hides an async signature. Injected values will remain awaitable and bypass the real handler.
 
 The timing, keys and payloads supplied by the adapter are part of the model. A wrapper cannot intercept an expression already evaluated before the call. Never wrap a real mutation and expect the lab to prevent it. Use a fake service and route its mutations through `write`.
 

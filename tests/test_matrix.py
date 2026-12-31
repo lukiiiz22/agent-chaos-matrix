@@ -330,3 +330,42 @@ def agent(ctx,request):
     result = evaluate(suite(), runner, repeat=2)
     assert result.exit_code == 2
     assert result.trials[-1].candidate.findings[-1].code == "unstable"
+
+
+@pytest.mark.parametrize(
+    "binding", ["Client()", "partial(Client(),key='guide')", "delayed, awaitable=True"]
+)
+def test_injected_values_preserve_awaitable_calls(tmp_path, binding):
+    p = adapter(
+        tmp_path,
+        """
+from functools import partial
+from agent_chaos_matrix import ToolFailure
+
+class Client:
+    async def __call__(self,key="guide"):
+        return 9
+
+def delayed():
+    return Client()()
+
+async def agent(ctx, request):
+    fetch=ctx.wrap("fetch",BINDING)
+    try:
+        revision=await fetch()
+    except ToolFailure:
+        return "review"
+    return "done" if revision==9 else "review"
+""".replace("BINDING", binding),
+    )
+    spec = suite(
+        faults=[
+            {"id": "old", "target": "fetch", "kind": "replace", "value": 4},
+            {"id": "gone", "target": "fetch", "kind": "empty"},
+            {"id": "offline", "target": "fetch", "kind": "timeout"},
+        ],
+        fallbacks=[{"result": "review", "writes": []}],
+    )
+    r = evaluate(spec, p)
+    assert r.ok, r.summary()
+    assert [t.candidate.status for t in r.trials] == ["pass", "degraded", "degraded", "degraded"]
