@@ -53,6 +53,8 @@ jobs:
           uv venv "$RUNNER_TEMP/core"
           uv pip install --no-deps --python "$RUNNER_TEMP/core/bin/python" dist/*.whl
           "$RUNNER_TEMP/core/bin/agent-chaos-matrix" demo --json reports/demo.json --html reports/demo.html
+      - name: Verify the reduction against all 128 possible fault sets
+        run: '"$RUNNER_TEMP/core/bin/python" scripts/verify_reduction.py'
       - name: Run the MCP and Pydantic AI adapters in a separate environment
         run: |
           uv venv "$RUNNER_TEMP/agent"

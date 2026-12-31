@@ -60,7 +60,7 @@ agent-chaos-matrix run examples/dispatch/suite.json examples/dispatch/candidate.
   --faults slow-directory,old-policy,slow-calendar,late-consent,queue-retry,slow-notification,lost-reply
 ```
 
-The result is `old-policy,lost-reply`. The [recording](https://lukiiiz22.github.io/agent-chaos-matrix/#reduction) shows 17 tested sets, including both singletons and the control. The reducer reports exactly which minimality checks it completed. A different minimal explanation may exist.
+The result is `old-policy,lost-reply`. The [recording](https://lukiiiz22.github.io/agent-chaos-matrix/#reduction) shows 17 tested sets, including both singletons and the control. The reducer reports exactly which minimality checks it completed. A different minimal explanation may exist in general. An [independent audit of all 128 subsets](examples/dispatch/README.md#exhaustive-cross-check) confirms this pair accounts for every duplicate in this fixture.
 
 ## Test an existing agent
 

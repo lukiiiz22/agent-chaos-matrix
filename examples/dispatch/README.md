@@ -16,3 +16,18 @@ The [recorded experiment](https://lukiiiz22.github.io/agent-chaos-matrix/#reduct
 The candidate first looks up the original receipt. If it exists, the worker skips the second booking. The lookup in this fixture is authoritative. A production service with stale read replicas would need a different guarantee. The example intentionally leaves that assumption visible in [dispatch.py](dispatch.py).
 
 The example uses simulated decisions and writes only. See [the proof definitions](../../docs/method.md#minimality-and-reduction) before interpreting a reduction.
+
+## Exhaustive cross-check
+
+```sh
+uv run --locked python scripts/verify_reduction.py
+```
+
+This separate audit runs every subset of the seven configured disruptions in both versions. It checks the actual ordered writes directly, including payloads, and requires every selected fault to fire. It also checks that both versions returned `scheduled`.
+
+| Conditions | Sets | Original | Candidate |
+| --- | ---: | --- | --- |
+| Old policy and lost reply both active | 32 | Two bookings | One booking |
+| At least one of the pair absent | 96 | One booking | One booking |
+
+All 128 sets include the same notification expectation. The other five disruptions can each be on or off without changing this result. Exhaustion establishes that the two selected faults are necessary and sufficient for this particular duplicate in this finite fixture. The general reducer does not assume that property.
