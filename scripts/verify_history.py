@@ -11,7 +11,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from agent_chaos_matrix.recovery import Case, check
+from agent_chaos_matrix.recovery import Case, Report, check
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLE = ROOT / "examples" / "recovery" / "subgraph"
@@ -41,7 +41,7 @@ def environment(folder: Path, langgraph: str) -> tuple[Path, set[str]]:
     return python, set(frozen.splitlines())
 
 
-def main() -> None:
+def verified_rollback() -> Report:
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         source, base = environment(root / "source", "1.2.16")
@@ -58,26 +58,38 @@ def main() -> None:
             cuts=["ask:release#1"],
             repeat=3,
         )
-        print(report.summary())
+
         if report.exit_code != 1 or len(report.trials) != 3:
             raise RuntimeError("Historical behavior changed or the run was inconclusive")
-        for trial in report.trials:
+        if len({t.snapshot for t in report.trials if t.snapshot}) != 3:
+            raise RuntimeError("Expected an independent snapshot for each attempt")
+        for index, trial in enumerate(report.trials, start=1):
             if not trial.baseline or not trial.candidate:
                 raise RuntimeError("Missing recovery evidence")
             if (
-                [x.code for x in trial.candidate.issues] != ["extra-write"]
+                trial.attempt != index
+                or trial.schedule != ("ask:release#1",)
+                or trial.baseline.run.versions.get("langgraph") != "1.2.16"
+                or trial.candidate.run.versions.get("langgraph") != "1.2.15"
+                or [x.code for x in trial.candidate.issues] != ["extra-write"]
                 or trial.baseline.issues
                 or trial.baseline.run.result != trial.candidate.run.result
                 or trial.candidate.run.effects != trial.baseline.run.effects * 2
             ):
                 raise RuntimeError("Unexpected outcome for the nested approval")
-        destination = ROOT / "reports" / "rollback"
-        destination.mkdir(parents=True, exist_ok=True)
-        (destination / "index.html").write_text(report.html(values=True), encoding="utf-8")
-        (destination / "result.json").write_text(
-            json.dumps(report.as_dict(values=True), indent=2) + "\n", encoding="utf-8"
-        )
-        print("Confirmed three paired rollbacks. See reports/rollback/index.html.")
+        return report
+
+
+def main() -> None:
+    report = verified_rollback()
+    print(report.summary())
+    destination = ROOT / "reports" / "rollback"
+    destination.mkdir(parents=True, exist_ok=True)
+    (destination / "index.html").write_text(report.html(values=True), encoding="utf-8")
+    (destination / "result.json").write_text(
+        json.dumps(report.as_dict(values=True), indent=2) + "\n", encoding="utf-8"
+    )
+    print("Confirmed three paired rollbacks. See reports/rollback/index.html.")
 
 
 if __name__ == "__main__":

@@ -97,7 +97,7 @@ python -m pip install "agent-chaos-matrix[recovery] @ git+https://github.com/luk
 agent-chaos-matrix recovery demo retry --store .matrix
 ```
 
-This deliberately exits 1. Append `--fixed` for the compatible upgrade. All four single-crash tests pass on both versions, but one pair exposes a duplicate on the original change. A separate [historical rollback experiment](docs/rollback.md) reproduces a fixed upstream bug with identical application code.
+This deliberately exits 1. Append `--fixed` for the compatible upgrade. All four single-crash tests pass on both versions, but one pair exposes a duplicate on the original change. [Inspect a historical LangGraph regression](https://lukiiiz22.github.io/agent-chaos-matrix/#rollback). With the same application code and the same checkpoint, two runtimes returned identical JSON. Only 1.2.15 repeated the completed preview write. The bug was fixed in 1.2.16. [Reproduce the three paired trials](docs/rollback.md).
 
 ### What did it miss?
 

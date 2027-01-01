@@ -1042,3 +1042,91 @@ dialog::backdrop {
     min-width: 16px;
   }
 }
+.commitSummary,
+.prelude,
+.observed {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px 15px;
+}
+.commitSummary {
+  font-size: 14px;
+  margin-top: 14px;
+}
+.commitSummary strong {
+  color: var(--tone);
+  font-weight: 600;
+}
+.prelude {
+  margin-top: 21px;
+  gap: 6px 0;
+  font: 13px/1.5 var(--mono);
+  overflow-wrap: anywhere;
+}
+.prelude span + span:before {
+  content: '→';
+  margin: 0 10px;
+  color: var(--dim);
+}
+.observed {
+  padding: 13px 16px;
+  background: var(--sub);
+  border-radius: 4px;
+}
+#recoveryView .row a {
+  font-size: 14px;
+  padding: 4px 7px;
+}
+#recoveryView .pair > div {
+  min-width: 0;
+}
+#recoveryView .trace {
+  margin-top: 10px;
+}
+@media (max-width: 560px) {
+  .prelude {
+    display: grid;
+    font-size: 12px;
+  }
+  .prelude span + span:before {
+    margin-left: 0;
+  }
+  .commitSummary {
+    gap: 3px;
+    font-size: 13px;
+  }
+  #recoveryView .lane h3 {
+    font-size: 15px;
+  }
+}
+
+#recoveryView .runControls {
+  flex-wrap: wrap;
+}
+#recoveryView .runControls select {
+  min-width: 0;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+#recoveryView .observed + .row {
+  margin: 14px 0;
+}
+@media (max-width: 830px) {
+  .mast {
+    flex-wrap: wrap;
+  }
+  .mast nav {
+    order: 3;
+    flex-basis: 100%;
+    min-height: 44px;
+  }
+}
+@media (max-width: 750px) {
+  #recoveryView .runControls {
+    gap: 8px;
+  }
+  #recoveryView .runControls select {
+    width: 100%;
+  }
+}

@@ -40,7 +40,7 @@ uvx --from git+https://github.com/lukiiiz22/agent-chaos-matrix@v0.1.0 agent-chao
 
 - [普通 Python 或异步工具](integration.md)可以替换读操作的返回值，将写入接到独立的模拟服务，再用 JSON 声明允许的结果和写入次数。
 - [Pydantic AI 与 MCP](../examples/mcp/) 示例在内存中调用真实工具接口，检查拿到旧版本文档后是否还会继续发布。
-- [LangGraph 恢复测试](recovery.md)会终止真实工作进程，把同一份 SQLite 状态交给两个版本恢复，比较审批与写入。
+- [LangGraph 恢复测试](recovery.md)会终止真实工作进程，把同一份 SQLite 状态交给两个版本恢复，比较审批与写入。[查看历史回归的三次对照](https://lukiiiz22.github.io/agent-chaos-matrix/#rollback)。在这组实验里，1.2.15 和 1.2.16 的返回值一样，但前者重新执行了已经完成的预览任务。上游已在 1.2.16 修复该问题。
 
 只运行可信的测试适配器，自己替换真实外部接口。进程有本地账号的权限。报告中的耗时和 token 数来自测试配置。
 

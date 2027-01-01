@@ -4,6 +4,8 @@ Can two workers return identical JSON after restoring the same workflow, even th
 
 LangGraph [issue #9276](https://github.com/langchain-ai/langgraph/issues/9276) describes completed work running again inside a nested graph. [PR #9315](https://github.com/langchain-ai/langgraph/pull/9315) changed how resume treats previous writes, and shipped in [1.2.16](https://github.com/langchain-ai/langgraph/releases/tag/1.2.16). This is a historical behavior with an upstream fix.
 
+[Inspect all three paired trials in the browser](https://lukiiiz22.github.io/agent-chaos-matrix/#rollback). Choose an attempt to see its shared snapshot, the two runtime versions and the writes before and after restart. Every pair uses a fresh synthetic request. The preview operation records writes in a test double.
+
 ## Reproduce
 
 From a checkout, use [uv](https://docs.astral.sh/uv/) and Python 3.11 or 3.12.

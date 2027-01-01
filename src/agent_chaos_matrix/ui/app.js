@@ -24,6 +24,7 @@ const labels = {
   restored: 'Restored',
 };
 const recovery = (r) => r.schema === 'agent-chaos-matrix/recovery/v1';
+const historical = demo ? reports.find((r) => recovery(r) && r.example === 'langgraph-rollback') : null;
 const pretty = (s) =>
   s
     .split(/[-_]/)
@@ -42,14 +43,7 @@ const shortDate = (r) =>
         minute: '2-digit',
       })
     : '';
-let report,
-  view,
-  scenario,
-  side,
-  selected,
-  recoveryIndex = 0,
-  toastTimer,
-  pollTimer;
+let report, view, scenario, side, selected, toastTimer, pollTimer;
 function h(tag, text, cls) {
   const e = document.createElement(tag);
   if (text !== null && text !== undefined) e.textContent = text;
@@ -253,7 +247,6 @@ function chooseReport(r) {
   side = r?.paired ? 'baseline' : 'candidate';
   selected = null;
   scenario = null;
-  recoveryIndex = 0;
   $('filter').value = 'all';
   selectTab(r && recovery(r) ? 'recovery' : 'workspace');
 }
@@ -656,18 +649,61 @@ function historyView() {
       : h('p', 'No reports in this workspace.', 'fine'),
   );
 }
+function recoveryBranch(name, obs, trial) {
+  const verdictCode = obs.issues.length
+    ? trial.status === 'inconclusive'
+      ? 'error'
+      : 'violation'
+    : 'pass';
+  const annotated = obs.issues.map((issue) => ({
+    ...issue,
+    detail:
+      issue.code === 'extra-write'
+        ? 'The simulated service committed an extra write.'
+        : [issue.code, issue.path, issue.detail].filter(Boolean).join(' · '),
+  }));
+  const runtime = obs.versions?.langgraph;
+  const title = pretty(name) + (runtime ? ' · LangGraph ' + runtime : '');
+  const panel = lane(title, obs, verdictCode, annotated);
+  const count = obs.events.filter((e) => e.kind === 'commit').length;
+  const before = trial.prefix.filter((e) => e.kind === 'commit').length;
+  const details = h('div', null, 'commitSummary');
+  details.append(h('span', before + ' before restart'), h('strong', count + ' after restart'));
+  panel.querySelector('.chips').before(details);
+  const env = obs.versions || {};
+  const names = { python: 'Python', 'langgraph-checkpoint-sqlite': 'SQLite saver', sqlite: 'SQLite' };
+  const values = Object.entries(names)
+    .filter(([k]) => env[k])
+    .map(([k, title]) => title + ' ' + env[k]);
+  if (values.length) panel.append(h('p', values.join(' · '), 'metric'));
+  return panel;
+}
 function showRecovery() {
   const host = $('recoveryView');
   host.replaceChildren();
   const records = reports.filter(recovery);
+  const recorded = report === historical;
+  const numSchedules = new Set(report.trials.map((t) => JSON.stringify(t.schedule))).size;
+  const count = (n, name) => n + ' ' + name + (n === 1 ? '' : 's');
   const fails = report.trials.filter((t) => t.status === 'regression');
-  $('summary').textContent =
-    report.trials.length +
-    ' crash schedules · ' +
-    fails.length +
-    (fails.length === 1 ? ' regression · LangGraph ' : ' regressions · LangGraph ') +
-    (report.control.versions.langgraph || 'unknown');
-  const choose = h('div', null, 'line');
+  const totals = [count(numSchedules, 'crash schedule')];
+  if (report.repeat > 1) {
+    totals.push(fails.length + ' of ' + report.trials.length + ' trials regressed');
+  } else {
+    totals.push(count(fails.length, 'regression'));
+  }
+  const unverified = report.trials.filter((t) => t.status === 'inconclusive').length;
+  const sharedFailures = report.trials.filter((t) => t.status === 'both-fail').length;
+  if (unverified) totals.push(unverified + ' inconclusive');
+  if (sharedFailures) totals.push(sharedFailures + ' failed on both sides');
+  $('summary').textContent = totals.join(' · ');
+  if (recorded) {
+    $('title').textContent = 'One preview, two executions';
+    $('intro').textContent =
+      'The same graph returns the same JSON on both versions. Only LangGraph 1.2.15 reruns the finished preview task. This regression was fixed in 1.2.16.';
+    $('intro').hidden = false;
+  }
+  const choose = h('div', null, 'line runControls');
   const runs = h('select');
   runs.setAttribute('aria-label', 'Recovery run');
   records.forEach((r, i) => runs.add(new Option(runLabel(r), i, false, r === report)));
@@ -676,9 +712,13 @@ function showRecovery() {
   const schedules = h('select');
   schedules.setAttribute('aria-label', 'Crash schedule');
   const focus = fails[0] || report.trials[0];
-  report.trials.forEach((t, i) =>
-    schedules.add(new Option(t.schedule.join(' → ') + ' · ' + t.status, i, false, t === focus)),
-  );
+  report.trials.forEach((t, i) => {
+    const attempt = report.repeat > 1 ? 'Attempt ' + t.attempt + ' of ' + report.repeat + ' · ' : '';
+    schedules.add(
+      new Option(attempt + t.schedule.join(' → ') + ' · ' + t.status, i, false, t === focus),
+    );
+  });
+  schedules.disabled = !focus;
   const target = h('div');
   function draw(t) {
     target.replaceChildren();
@@ -686,22 +726,32 @@ function showRecovery() {
       target.append(h('p', 'No recoverable schedule.', 'dim'));
       return;
     }
+    if (recorded) {
+      const prefix = h('div', null, 'prelude');
+      prefix.append(
+        h('span', 'Preview committed'),
+        h('span', 'Waiting for approval'),
+        h('span', 'Worker stopped'),
+        h('span', 'Same snapshot · ' + t.snapshot.slice(0, 10)),
+      );
+      target.append(prefix);
+    }
     const pairs = h('div', null, 'pair');
     for (const k of ['baseline', 'candidate']) {
       const obs = t[k];
-      if (!obs) continue;
-      pairs.append(
-        lane(
-          pretty(k),
-          obs,
-          obs.issues.length ? (t.status === 'inconclusive' ? 'error' : 'violation') : 'pass',
-          obs.issues,
-        ),
-      );
+      if (obs) pairs.append(recoveryBranch(k, obs, t));
     }
-    target.append(pairs);
+    if (pairs.childElementCount) target.append(pairs);
     if (t.error) target.append(h('p', t.error.detail || t.error.code, 'finding'));
     if (t.baseline) {
+      if (recorded) {
+        const outcome = h('div', null, 'observed');
+        outcome.append(
+          h('div', 'Both returned', 'kicker'),
+          h('code', JSON.stringify(t.baseline.result)),
+        );
+        target.append(outcome);
+      }
       const shared = h('details');
       shared.append(
         h('summary', 'Shared pre-crash history'),
@@ -719,14 +769,36 @@ function showRecovery() {
         report.values,
       );
     }
+    const attempts =
+      Number.isInteger(report.repeat) && report.repeat >= 1 && report.repeat <= 100 ? report.repeat : 1;
+    const required = attempts * t.schedule.length;
     const replay =
       (report.checkpoints ? '--checkpoints ' : '') +
       (report.redeliver ? '--redeliver ' : '') +
+      (attempts > 1 ? '--repeat ' + attempts + ' ' : '') +
+      (required > 64 ? '--budget ' + required + ' ' : '') +
       '--schedule ' +
       t.schedule.join(',');
     const tools = h('div', null, 'row');
     tools.append(button('Copy recovery flags', () => copy(replay)));
-    target.append(tools);
+    if (recorded) {
+      for (const [text, url] of [
+        [
+          'Replication guide ↗',
+          'https://github.com/lukiiiz22/agent-chaos-matrix/blob/main/docs/rollback.md',
+        ],
+        ['Upstream fix #9315 ↗', 'https://github.com/langchain-ai/langgraph/pull/9315'],
+      ]) {
+        const a = h('a', text);
+        a.href = url;
+        a.rel = 'noreferrer';
+        tools.append(a);
+      }
+    } else if (historical) {
+      tools.append(button('Inspect the LangGraph rollback', () => chooseReport(historical)));
+    }
+    if (recorded) target.querySelector('.observed').after(tools);
+    else target.append(tools);
   }
   schedules.onchange = () => draw(report.trials[schedules.selectedIndex]);
   choose.append(schedules);
@@ -734,7 +806,7 @@ function showRecovery() {
   host.append(
     h(
       'p',
-      'A real worker was stopped at each selected boundary. Both versions receive identical copies of the saved database and simulated service history.',
+      'A recovery trial stops a real Python worker and copies its SQLite backup and simulated write history to both revisions. Each attempt starts a new trial.',
       'hint',
     ),
   );
@@ -744,7 +816,21 @@ function configure(t) {
   $('dialogTitle').textContent = live ? 'Configure experiment' : 'Run on your machine';
   $('help').hidden = live;
   $('config').hidden = !live;
-  if (!live) {
+  if (!live && historical && report === historical) {
+    const command = 'uv run --locked python scripts/verify_history.py';
+    $('help').replaceChildren(
+      h(
+        'p',
+        'From a checkout of Agent Chaos Matrix, run the verified example with uv and Python 3.11 or 3.12. It downloads both historical runtimes into temporary environments.',
+      ),
+      h('code', command),
+      button('Copy verification command', () => copy(command), 'primary'),
+      h(
+        'p',
+        'The check deliberately looks for a duplicate in 1.2.15. Verification succeeds only if it finds that difference in all three attempts.',
+      ),
+    );
+  } else if (!live) {
     const help = $('help');
     const runner =
       'uvx --from git+https://github.com/lukiiiz22/agent-chaos-matrix@v0.1.0 agent-chaos-matrix';
@@ -975,7 +1061,16 @@ $('file').onchange = async (e) => {
       if (entry.trials.some((t) => !id(t.case) || !Array.isArray(t.faults) || !t.faults.every(id)))
         throw Error();
     } else if (
-      entry.trials.some((t) => !t.schedule.every((s) => /^[a-z]+:[A-Za-z0-9_./-]+#[0-9]+$/.test(s)))
+      !Number.isInteger(entry.repeat) ||
+      entry.repeat < 1 ||
+      entry.repeat > 100 ||
+      entry.trials.some(
+        (t) =>
+          !Array.isArray(t.schedule) ||
+          !t.schedule.length ||
+          t.schedule.length > 3 ||
+          !t.schedule.every((s) => typeof s === 'string' && /^[a-z]+:[A-Za-z0-9_./-]+#[0-9]+$/.test(s)),
+      )
     )
       throw Error();
     reports.unshift(entry);
@@ -993,6 +1088,7 @@ function start() {
   if (demo) {
     const hash = location.hash.slice(1);
     const linked = {
+      rollback: historical,
       recovery: reports.find(recovery),
       reduction: reports.find((r) => r.reduction),
       mcp: reports.find((r) => r.suite === 'mcp-review'),

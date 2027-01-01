@@ -30,4 +30,4 @@ The report is assembled from the checked-in HTML, CSS and JavaScript. To regener
 uv run --locked python scripts/build_demo.py --mcp-python .venv-mcp/bin/python
 ```
 
-The recorder checks the expected failures and fixes before replacing the page. Run IDs, timestamps and checkpoint fingerprints change. Only record synthetic examples for the public page. Keep local reports in an ignored output directory.
+Use Python 3.11 or 3.12 for this command. The recorder installs the two historical LangGraph versions in temporary environments and checks the expected failures and fixes before replacing the page. Run IDs, timestamps and checkpoint fingerprints change. Only record synthetic examples for the public page. Keep local reports in an ignored output directory.

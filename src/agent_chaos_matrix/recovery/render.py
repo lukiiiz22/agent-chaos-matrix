@@ -86,9 +86,13 @@ def _names(branch: Branch) -> str:
 
 
 def replay_flags(trial: Trial, report: Report) -> str:
+    # A replay includes every shorter prefix at every requested repetition.
+    required = len(trial.schedule) * report.repeat
     return (
         ("--redeliver " if report.redeliver else "")
         + ("--checkpoints " if report.checkpoints else "")
+        + (f"--repeat {report.repeat} " if report.repeat > 1 else "")
+        + (f"--budget {required} " if required > 64 else "")
         + "--schedule "
         + ",".join(trial.schedule)
     )

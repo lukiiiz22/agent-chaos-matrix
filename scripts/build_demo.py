@@ -4,6 +4,8 @@ import argparse
 import sys
 from pathlib import Path
 
+from verify_history import verified_rollback
+
 from agent_chaos_matrix import Suite, evaluate
 from agent_chaos_matrix.cli import SAMPLE
 from agent_chaos_matrix.output import render
@@ -95,6 +97,11 @@ def main() -> None:
         integration(options.mcp_python),
         recovery(False),
         recovery(True),
+        verified_rollback().as_dict(values=True)
+        | {
+            "example": "langgraph-rollback",
+            "label": "LangGraph rollback · 1.2.16 to 1.2.15",
+        },
     ]
     meta = """<meta property="og:title" content="Agent Chaos Matrix">
 <meta property="og:description" content="Reproduce the smallest fault combination that breaks an AI agent. Explore four workflows and real checkpoint recovery.">
